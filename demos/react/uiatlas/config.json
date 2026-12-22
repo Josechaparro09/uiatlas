@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "baseUrl": "http://localhost:5301",
+  "allow": ["http://localhost:5301"],
+  "source": ["../src", "../index.html"],
+  "routes": ["/users"],
+  "roles": {
+    "admin": { "query": { "role": "admin" } },
+    "viewer": { "query": { "role": "viewer" } }
+  },
+  "writes": "allow",
+  "reset": { "method": "POST", "path": "/api/__reset" }
+}
