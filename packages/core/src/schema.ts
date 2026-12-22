@@ -44,6 +44,8 @@ const controlSchema = z.strictObject({
   roles: z.array(text).min(1),
   origin: z.enum(['observed', 'inferred', 'confirmed']),
   reach: z.array(stepSchema).optional(),
+  // Where to find a control that has no fixed name.
+  locator: text.optional(),
   source: z.strictObject({ file: text, line: z.number().int().min(1) }).optional(),
 });
 

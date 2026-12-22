@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Sign up</title></head>
+  <body>
+    <form>
+      <label>Email <input type="email" /></label>
+      <button type="submit" disabled>Create</button>
+    </form>
+    <script>
+      const form = document.querySelector('form');
+      const button = form.querySelector('button');
+      form.addEventListener('input', (event) => (button.disabled = !event.target.value));
+      form.addEventListener('submit', (event) => {
+        event.preventDefault();
+        document.body.insertAdjacentHTML('beforeend', '<p role="status">Account created</p>');
+      });
+    </script>
+  </body>
+</html>

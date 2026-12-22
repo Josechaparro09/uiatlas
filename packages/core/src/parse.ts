@@ -14,7 +14,7 @@ export function parseScreen(text: string, file: string): ParseResult<Screen> {
   return parseFile(screenSchema, 'screen', text, file);
 }
 
-function parseFile<T extends object>(schema: z.ZodType<T>, what: string, text: string, file: string): ParseResult<T> {
+export function parseFile<T extends object>(schema: z.ZodType<T>, what: string, text: string, file: string): ParseResult<T> {
   const read = readJson(text);
   if (!read.ok) {
     const message = `The file is not valid JSON: ${read.reason}. Fix the text at this position.`;

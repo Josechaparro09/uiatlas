@@ -4,3 +4,7 @@ coverage/
 *.tsbuildinfo
 .env*
 test-results/
+demos/*/uiatlas/scan.json
+demos/*/uiatlas/explore.json
+demos/*/uiatlas/coverage.json
+demos/*/uiatlas/screens/
