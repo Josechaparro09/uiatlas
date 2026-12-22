@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "id": "users.deactivate",
+  "goal": "Deactivate a user",
+  "role": "admin",
+  "status": "approved",
+  "start": "/users",
+  "steps": [
+    {"click": "users.deactivate"},
+    {"click": "users.deactivate.confirm", "effect": "write"}
+  ],
+  "expect": { "visible": "users.deactivated-message" }
+}

@@ -1,0 +1,16 @@
+{
+  "version": "1",
+  "id": "users.create",
+  "goal": "Create a user",
+  "role": "admin",
+  "status": "approved",
+  "start": "/users",
+  "steps": [
+    {"click": "users.new"},
+    {"fill": "users.form.name", "example": "Elena Vidal"},
+    {"fill": "users.form.email", "example": "elena@example.com"},
+    {"select": "users.form.role", "option": "Manager"},
+    {"click": "users.form.save", "effect": "write"}
+  ],
+  "expect": { "visible": "users.created-message" }
+}

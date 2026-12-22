@@ -1,0 +1,1 @@
+{"name":"@uiatlas/demo-html","version":"0.0.0","private":true,"type":"module","scripts":{"dev":"vite --port 5302 --strictPort","build":"vite build"}}

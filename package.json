@@ -1,0 +1,24 @@
+{
+  "name": "uiatlas-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.1.1",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:core": "vitest run packages/core",
+    "test:demos": "vitest run demos",
+    "typecheck": "tsc --noEmit",
+    "demo:react": "pnpm --filter @uiatlas/demo-react dev",
+    "demo:html": "pnpm --filter @uiatlas/demo-html dev"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "playwright": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
+  }
+}

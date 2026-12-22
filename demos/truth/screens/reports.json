@@ -1,0 +1,13 @@
+{
+  "version": "1",
+  "id": "reports",
+  "path": "/reports",
+  "title": "Reports",
+  "controls": [
+    {"id": "reports.date", "kind": "date", "name": "Date", "roles": ["admin", "viewer"], "origin": "confirmed"},
+    {"id": "reports.run", "kind": "button", "name": "Run", "roles": ["admin", "viewer"], "origin": "confirmed"},
+    {"id": "reports.download", "kind": "link", "name": "Download", "roles": ["admin", "viewer"], "origin": "confirmed", "reach": [{"click": "reports.run"}]},
+    {"id": "reports.help", "kind": "other", "name": null, "roles": ["admin", "viewer"], "origin": "confirmed"},
+    {"id": "reports.help.close", "kind": "button", "name": "Close help", "roles": ["admin", "viewer"], "origin": "confirmed", "reach": [{"click": "reports.help"}]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "version": "1",
+  "id": "settings",
+  "path": "/settings",
+  "title": "Settings",
+  "controls": [
+    {"id": "settings.advanced", "kind": "button", "name": "Advanced", "roles": ["admin"], "origin": "confirmed"},
+    {"id": "settings.reset", "kind": "button", "name": "Reset", "roles": ["admin"], "origin": "confirmed", "reach": [{"click": "settings.advanced"}]},
+    {"id": "settings.reset.confirm", "kind": "button", "name": "Confirm reset", "roles": ["admin"], "origin": "confirmed", "reach": [{"click": "settings.advanced"}, {"click": "settings.reset"}]}
+  ]
+}
