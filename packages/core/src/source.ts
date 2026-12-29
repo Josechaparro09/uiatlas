@@ -9,6 +9,8 @@ export interface Problem {
   line: number;
   column: number;
   message: string;
+  // Worth saying, but no reason to refuse the file.
+  warning?: boolean;
 }
 
 export const sources = new WeakMap<object, { file: string; root: JsonNode }>();

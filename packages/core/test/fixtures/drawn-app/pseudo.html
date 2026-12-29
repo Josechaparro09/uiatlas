@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Drawn with a pseudo element</title>
+    <style>
+      .mark { position: relative; display: inline-block; width: 16px; height: 16px; }
+      .mark input { opacity: 0; width: 16px; height: 16px; margin: 0; }
+      .inner::before { content: ''; position: absolute; inset: 0; border: 1px solid #000; }
+    </style>
+  </head>
+  <body>
+    <label><span class="mark"><input type="radio" name="size" value="small" /><span class="inner" aria-hidden="true"></span></span> Small</label>
+    <script>
+      document.querySelector('input').onchange = () => document.body.insertAdjacentHTML('beforeend', '<button>Order</button>');
+    </script>
+  </body>
+</html>

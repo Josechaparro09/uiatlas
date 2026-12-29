@@ -43,7 +43,12 @@ export function parseMarkup(source: string): MarkupNode {
         tokens.lastIndex = stop;
         stack.push(node);
       } else if (!VOID.has(node.tag) && !attributes!.endsWith('/')) stack.push(node);
-    } else if (!whole.startsWith('<!')) parent.children.push(decode(whole));
+    } else if (!whole.startsWith('<!')) {
+      // A "<" that opens no tag, as in {{ taken < places }}, is part of the text around it.
+      const text = decode(whole);
+      if (typeof parent.children.at(-1) === 'string') parent.children[parent.children.length - 1] += text;
+      else parent.children.push(text);
+    }
   }
   return root;
 }

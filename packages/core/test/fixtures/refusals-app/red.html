@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A complaint shown while typing, in red</title></head>
+  <body>
+    <form>
+      <label for="account">Account</label> <input id="account" />
+      <div><label for="again">Account again</label> <input id="again" /> <span id="said" style="color: #c00"></span></div>
+      <button>Keep account</button>
+    </form>
+    <script>
+      const differs = () => (said.textContent = again.value && again.value !== account.value ? 'They differ' : '');
+      again.oninput = account.oninput = differs;
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        differs();
+        if (account.value && again.value === account.value) document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>');
+      };
+    </script>
+  </body>
+</html>

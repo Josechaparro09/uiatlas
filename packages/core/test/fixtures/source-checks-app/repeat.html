@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A secret given twice, with rules found out one at a time</title></head>
+  <body>
+    <form>
+      <label for="mail">Work email</label> <input id="mail" type="email" />
+      <label for="first">Password</label> <input id="first" type="password" /> <p id="weak"></p>
+      <label for="second">Confirm password</label> <input id="second" type="password" /> <p id="differs"></p>
+      <button>Create account</button>
+    </form>
+    <script>
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        const value = first.value;
+        weak.textContent = value.length < 10 ? 'Use 10 or more characters' : /[A-Z]/.test(value) && /\d/.test(value) && /[^A-Za-z0-9]/.test(value) ? '' : 'Add a capital, a number and a symbol';
+        differs.textContent = second.value === value ? '' : 'Passwords don’t match';
+        if (!weak.textContent && !differs.textContent) document.body.insertAdjacentHTML('beforeend', '<button>Open workspace</button>');
+      };
+    </script>
+  </body>
+</html>

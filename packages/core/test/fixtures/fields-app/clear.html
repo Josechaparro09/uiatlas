@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><title>A button that empties a date, shown under the pointer</title>
+    <style>
+      .field { display: inline-block; position: relative; border: 1px solid #000; }
+      .clear { opacity: 0; pointer-events: none; }
+      .field:hover .clear { opacity: 1; pointer-events: auto; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <form onsubmit="return false">
+        <label for="day">Day</label>
+        <span class="field"><input id="day" type="date" required /></span>
+        <button type="button" id="next">Save</button>
+      </form>
+    </main>
+    <script>
+      day.oninput = () => day.value && !day.nextElementSibling && day.insertAdjacentHTML('afterend', '<button type="button" class="clear">Empty</button>');
+      day.onclick = () => {
+        if (document.querySelector('.popup')) return;
+        document.body.insertAdjacentHTML('beforeend', '<div class="popup" style="position:absolute;top:120px;left:8px;width:200px;height:90px;background:#fff;border:1px solid"><button type="button">Today</button></div>');
+      };
+      day.onfocus = day.onclick;
+      document.addEventListener('mousedown', (event) => {
+        const popup = document.querySelector('.popup');
+        if (popup && !popup.contains(event.target) && event.target !== day) popup.remove();
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+  </head>
+  <body>
+    <main>
+      <h1>Orders</h1>
+      <p role="status"></p>
+
+      <!-- A filter form with a toolbar button of its own after it, which sends nothing of it. -->
+      <div>
+        <form role="search"><input aria-label="Search orders" type="search" /></form>
+        <form><label>State <select name="state"><option value="">Any</option><option>Late</option></select></label></form>
+        <div><button type="button" id="export">Export</button></div>
+        <table><tbody><tr><td>A-1</td></tr></tbody></table>
+      </div>
+
+      <section>
+        <label>Branch
+          <select id="branch"><option value="">All branches</option></select>
+        </label>
+        <div id="branch-tools"></div>
+      </section>
+
+      <section>
+        <form id="note"><label>Note <input name="note" required /></label></form>
+        <p>Notes are kept with the day's orders.</p>
+        <div><div><button type="submit" form="note">Save note</button></div></div>
+      </section>
+
+      <section class="wizard">
+        <form id="steps"></form>
+        <div class="footer">
+          <button type="button" id="back">Back</button>
+          <button type="button" id="next" disabled>Next</button>
+          <button type="button" id="cancel">Cancel</button>
+        </div>
+      </section>
+    </main>
+    <script>
+      const status = document.querySelector('[role=status]');
+      const say = (text) => (status.textContent = text);
+      for (const form of document.forms) form.addEventListener('submit', (event) => event.preventDefault());
+      document.getElementById('note').addEventListener('submit', () => say('Note saved'));
+      document.getElementById('export').onclick = () => document.querySelector('[name=state]').value && say('Exported late orders');
+
+      const branch = document.getElementById('branch');
+      for (let number = 1; number <= 12; number++) branch.add(new Option(`Branch ${number}`, `b${number}`));
+      branch.onchange = () => (document.getElementById('branch-tools').innerHTML = branch.value ? '<button type="button" onclick="say(\'List sent\')">Print branch list</button>' : '');
+
+      const steps = document.getElementById('steps');
+      const next = document.getElementById('next');
+      let step = 1;
+      const check = () => {
+        const data = new FormData(steps);
+        next.disabled = step === 1 ? !(data.get('member') && data.get('plan') && data.get('billing')) : !data.get('terms');
+      };
+      steps.addEventListener('input', check);
+      steps.addEventListener('change', check);
+      const first = () => {
+        steps.innerHTML = `<label>Member name <input name="member" /></label>
+          <label>Plan <select name="plan"><option value="">Choose a plan</option><option>Basic</option><option>Plus</option></select></label>
+          <div id="extra"></div>`;
+        steps.querySelector('select').onchange = (event) => {
+          steps.querySelector('#extra').innerHTML = event.target.value
+            ? `<fieldset><legend>Billing</legend><label><input type="radio" name="billing" value="m" /> Monthly</label>
+               <label><input type="radio" name="billing" value="y" /> Yearly</label></fieldset>`
+            : '';
+        };
+      };
+      first();
+      next.onclick = () => {
+        if (step === 1) {
+          step = 2;
+          steps.innerHTML = '<label><input type="checkbox" name="terms" /> Accept the terms</label>';
+          next.textContent = 'Place order';
+          next.disabled = true;
+        } else {
+          document.querySelector('.wizard').innerHTML = '<p>Order placed</p><button type="button">Print receipt</button>';
+        }
+      };
+      document.getElementById('back').onclick = () => say('Nothing before this step');
+      document.getElementById('cancel').onclick = () => say('Order discarded');
+    </script>
+  </body>
+</html>

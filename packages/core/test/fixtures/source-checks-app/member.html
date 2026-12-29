@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A code with a check letter</title></head>
+  <body>
+    <form>
+      <label for="doc">Member code</label> <input id="doc" />
+      <p id="said"></p>
+      <button>Join club</button>
+    </form>
+    <script>
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        const value = doc.value;
+        if (/^\d{8}[A-Z]$/.test(value) && 'TRWAGMYFPDXBNJZSQVHLCKE'[Number(value.slice(0, 8)) % 23] === value[8]) document.body.insertAdjacentHTML('beforeend', '<button>Print card</button>');
+        else said.textContent = 'Not valid';
+      };
+    </script>
+  </body>
+</html>

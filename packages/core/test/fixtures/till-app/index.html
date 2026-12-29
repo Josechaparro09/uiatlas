@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Till</title>
+  </head>
+  <body>
+    <header><a href="/orders">Orders</a> <p id="open"></p></header>
+    <main></main>
+    <div role="status" id="said"></div>
+    <script type="module">
+      const main = document.querySelector('main');
+      let page = location.pathname;
+      const money = (amount) => `$ ${amount}`;
+      const table = (heads, rows) =>
+        `<table><thead><tr>${heads.map((head) => `<th>${head}</th>`).join('')}</tr></thead><tbody>${rows
+          .map((cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`)
+          .join('')}</tbody></table>`;
+      const post = (path) => fetch(path, { method: 'POST' }).then((response) => response.text());
+
+      function draw(state) {
+        const order = (id) => state.orders.find((each) => each.id === id);
+        const open = state.orders.filter((each) => each.state === 'Open');
+        const last = state.payments.find((each) => each.code === 'PG-906');
+        // One card says the same as many, but only many repeat beside each other.
+        const card = ({ customer, id }) => `<div class="card"><b>${customer}</b> <i>${id}</i> <label><input type="checkbox" aria-label="Called ${customer}" />Called</label></div>`;
+        document.getElementById('open').textContent = `Open orders: ${open.length}`;
+        const views = {
+          '/': () => `<h1>Today</h1><p>${state.clock}</p><div><p>Taken today</p><p>${money(state.taken)}</p></div><p>${open.length} of 9 tables busy</p>${last ? table(['Last code', 'Paid'], [[last.code, money(last.amount)]]) : ''}`,
+          '/orders': () =>
+            `<h1>All orders</h1>${table(
+              ['Order', 'Customer', 'State', 'Owes', ''],
+              state.orders.map((each) => [`<a href="/orders/${each.id}">${each.id}</a>`, each.customer, each.state, money(each.owes), each.state === 'Open' ? `<button data-pay="${each.id}">Pay</button>` : '']),
+            )}`,
+          '/queue': () => `<h1>Queue</h1><section class="card"><h2>To pay</h2>${open.map(card).join('')}</section><section class="card"><h2>Kitchen</h2><p>Closed</p></section>`,
+          '/register': () =>
+            `<h1>Register</h1>${table(
+              ['Time', 'Code', 'Order', 'Type', 'Amount'],
+              state.payments.slice(0, 5).map((each) => ['10:30', `<a href="/payments/${each.code}">${each.code}</a>`, each.order, 'In', money(each.amount)]),
+            )}`,
+          '/prices': () => `<h1>Prices</h1><ul id="prices"></ul><button>Print</button>`,
+          '/staff': () => `<h1>Staff</h1><button>Hire</button>`,
+        };
+        const [, kind, id] = page.match(/^\/(orders|payments)\/(.+)$/) ?? [];
+        if (kind === 'payments') {
+          const payment = state.payments.find((each) => each.code === id);
+          main.innerHTML = payment ? `<h1>Payment ${id}</h1><p>Received in cash</p>` : '<h1>Not found</h1>';
+        } else if (kind === 'orders') {
+          const paid = state.payments.filter((each) => each.order === id);
+          const panels = { Lines: '<p>2 lunches</p>', Payments: `${table(['Order', 'Owes'], [[id, money(order(id).owes)]])}<ul>${paid.map((each) => `<li><b>${each.code}</b> <i>${money(each.amount)}</i></li>`).join('') || '<li>No payments yet</li>'}</ul>` };
+          main.innerHTML = `<h1>Order ${id}</h1><p>Owes in all: ${money(order(id).owes)}</p><div role="tablist">${Object.keys(panels)
+            .map((name, at) => `<button role="tab" aria-selected="${at === 0}">${name}</button>`)
+            .join('')}</div><section>${panels.Lines}</section>`;
+          for (const tab of main.querySelectorAll('[role=tab]')) {
+            tab.addEventListener('click', () => {
+              for (const each of main.querySelectorAll('[role=tab]')) each.setAttribute('aria-selected', String(each === tab));
+              main.querySelector('section').innerHTML = panels[tab.textContent];
+            });
+          }
+        } else main.innerHTML = views[page]();
+        // A list that comes some time after its page is there, while nothing says that it will.
+        const fill = () => {
+          const list = document.getElementById('prices');
+          if (list) list.innerHTML = ['Coffee $ 3', 'Lunch $ 12', 'Soup $ 6', 'Tea $ 2'].map((each) => `<li>${each}</li>`).join('');
+        };
+        if (page === '/prices') scheduler.postTask(fill, { delay: last ? 0 : 140 });
+        for (const button of main.querySelectorAll('[data-pay]')) {
+          button.addEventListener('click', async () => {
+            const code = await post(`/api/pay/${button.dataset.pay}`);
+            document.getElementById('said').textContent = `Payment ${code} recorded`;
+            draw(await read());
+          });
+        }
+      }
+      const read = () => fetch('/api/state').then((response) => response.json());
+      draw(await read());
+      // As an app that draws the next screen itself does.
+      if (location.search.includes('follow')) {
+        addEventListener('popstate', async () => {
+          page = location.pathname;
+          draw(await read());
+        });
+      }
+    </script>
+  </body>
+</html>

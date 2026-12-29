@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><title>A list drawn beside the one for screen readers</title>
+    <style>
+      .popup { position: absolute; top: 60px; left: 8px; width: 220px; background: #fff; border: 1px solid #000; }
+      .sr { width: 0; height: 0; overflow: hidden; }
+      .scroll { max-height: 80px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <label for="who">Client</label>
+      <input id="who" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-controls="options" readonly />
+    </main>
+    <script>
+      who.onclick = () => {
+        if (document.querySelector('.popup')) return;
+        who.setAttribute('aria-expanded', 'true');
+        const popup = document.createElement('div');
+        popup.className = 'popup';
+        popup.innerHTML = `<div><div class="sr" role="listbox" id="options"><div role="option" aria-label="Ana Ruiz">C-1</div><div role="option" aria-label="Luis Vega">C-2</div></div>
+          <div class="scroll"><div><div title="Ana Ruiz">Ana Ruiz</div><div title="Luis Vega">Luis Vega</div></div></div><div class="bar" style="height: 8px; width: 8px; cursor: pointer"></div></div>`;
+        popup.querySelector('.scroll').addEventListener('mousedown', (event) => {
+          const title = event.target.getAttribute('title');
+          if (title) ((who.value = title), popup.remove(), who.setAttribute('aria-expanded', 'false'));
+        });
+        document.body.append(popup);
+      };
+    </script>
+  </body>
+</html>

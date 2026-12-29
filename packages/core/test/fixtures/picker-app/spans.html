@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Picker</title>
+    <style>
+      [hidden] { display: none; }
+      #calendar { position: absolute; background: #fff; border: 1px solid #000; }
+    </style>
+  </head>
+  <body>
+    <form id="visit">
+      <label for="day">Visit day</label>
+      <input id="day" role="combobox" aria-haspopup="dialog" placeholder="MM/DD" autocomplete="off" />
+      <label><input type="checkbox" id="consent" required /> Consent</label>
+      <button type="button" id="book" disabled>Book</button>
+    </form>
+    <div id="calendar" role="dialog" aria-label="Calendar" hidden><table><tbody></tbody></table></div>
+    <script>
+      const get = (id) => document.getElementById(id);
+      const rows = get('calendar').querySelector('tbody');
+      // Days that are not buttons; those of the month before come first and take no click.
+      const days = [28, 29, 30, 31].map((day) => [day, false]);
+      for (let day = 1; day <= 31; day++) days.push([day, day >= 24]);
+      let row;
+      days.forEach(([day, on], at) => {
+        if (at % 7 === 0) row = rows.insertRow();
+        const span = document.createElement('span');
+        span.textContent = day;
+        if (on) span.onclick = () => {
+          get('day').value = '12/' + day;
+          get('calendar').hidden = true;
+          ready();
+        };
+        row.insertCell().append(span);
+      });
+      const ready = () => (get('book').disabled = !get('consent').checked || !/^12\/\d\d$/.test(get('day').value));
+      get('consent').onchange = ready;
+      get('day').onclick = () => (get('calendar').hidden = false);
+      get('day').oninput = ready;
+      document.addEventListener('keydown', (event) => event.key === 'Escape' && (get('calendar').hidden = true));
+      get('book').onclick = () => get('visit').insertAdjacentHTML('afterend', '<p role="status">Booked</p><button>Print slip</button>');
+    </script>
+  </body>
+</html>

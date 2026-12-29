@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A field that only shows the value</title>
+  </head>
+  <body>
+    <label for="shown">Customer</label>
+    <button type="button" aria-label="Choose a customer" aria-haspopup="listbox"><input id="shown" readonly inert /></button>
+    <label for="size">Size</label>
+    <input id="size" list="sizes" />
+    <datalist id="sizes"><option value="Small"></option><option value="Large"></option></datalist>
+    <button type="button" id="order" disabled>Order</button>
+    <script>
+      size.oninput = () => (order.disabled = !['Small', 'Large'].includes(size.value));
+      order.onclick = () => document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>');
+    </script>
+  </body>
+</html>

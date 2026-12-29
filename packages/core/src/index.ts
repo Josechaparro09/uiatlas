@@ -1,9 +1,13 @@
-export { parseFlow, parseScreen, type ParseResult } from './parse.ts';
+export { parseFlow, parseNotes, parseScreen, type ParseResult } from './parse.ts';
 export type { Problem } from './source.ts';
-export type { Control, Flow, Screen, Step } from './schema.ts';
+export type { Check, Control, Expected, Flow, Notes, Screen, Step } from './schema.ts';
 export { checkMap } from './check.ts';
 export { jsonSchemas } from './json-schemas.ts';
 export { configSchema, loadConfig, parseConfig, UserError, type Config, type Project } from './config.ts';
 export { scan, type ScanControl, type ScanResult } from './scan/index.ts';
-export { explore, launchBrowser, type ExploredControl, type ExploredScreen, type ExploreResult } from './explore/index.ts';
-export { report, type Coverage, type Report } from './report/index.ts';
+export { explore, resetWarning, launchBrowser, type ExploredControl, type ExploredScreen, type ExploreResult } from './explore/index.ts';
+export { report, limitWarning, type Coverage, type Report } from './report/index.ts';
+export { init, type InitOptions } from './init.ts';
+export { find, formatFind, type FindResult, type FoundControl, type FoundFlow } from './find.ts';
+export { validate, type FlowResult, type ValidateOptions, type Validation } from './validate.ts';
+export { walk, type NotInMap, type RoleResult, type Walk, type WalkOptions, type WalkResult } from './walk.ts';

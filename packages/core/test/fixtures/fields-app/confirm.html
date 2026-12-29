@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><title>Two questions with the same answers</title>
+    <style>[role=tooltip] { position: absolute; top: 80px; left: 8px; width: 260px; height: 90px; background: #fff; border: 1px solid #000; }</style>
+  </head>
+  <body>
+    <main>
+      <button type="button" id="cancel">Cancel the booking</button>
+      <button type="button" id="void">Void the receipt</button>
+    </main>
+    <script>
+      const ask = (question, yes) => {
+        document.querySelector('[role=tooltip]')?.remove();
+        const box = document.createElement('div');
+        box.setAttribute('role', 'tooltip');
+        box.innerHTML = `<div><div>${question}</div></div><div><button type="button">No</button><button type="button">${yes}</button></div>`;
+        for (const button of box.querySelectorAll('button')) button.onclick = () => box.remove();
+        document.body.append(box);
+      };
+      cancel.onclick = () => ask('Cancel this booking?', 'Yes, cancel');
+      document.getElementById('void').onclick = () => ask('Void this receipt?', 'Yes, void');
+    </script>
+  </body>
+</html>

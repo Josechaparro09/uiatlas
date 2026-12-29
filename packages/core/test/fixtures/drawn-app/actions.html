@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A menu of actions marked up as a list</title>
+    <style>
+      .dots { display: inline-block; width: 30px; height: 30px; background: #ddd; cursor: pointer; }
+      .menu { position: absolute; background: #fff; border: 1px solid #000; min-width: 120px; }
+    </style>
+  </head>
+  <body>
+    <div class="dots" role="listbox" tabindex="0" aria-expanded="false"><i>&#8942;</i>
+      <div class="menu" hidden><div role="option">Edit</div><div role="option">Archive</div></div></div>
+    <script>
+      const dots = document.querySelector('.dots');
+      const menu = document.querySelector('.menu');
+      const show = (open) => {
+        menu.hidden = !open;
+        dots.setAttribute('aria-expanded', open);
+      };
+      dots.onclick = (event) => {
+        show(menu.hidden);
+        if (event.target.textContent === 'Edit') document.body.insertAdjacentHTML('beforeend', '<button>Save</button>');
+      };
+    </script>
+  </body>
+</html>

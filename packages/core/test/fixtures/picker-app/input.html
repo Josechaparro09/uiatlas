@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Picker</title>
+    <style>
+      [hidden] { display: none; }
+      #calendar { position: absolute; background: #fff; border: 1px solid #000; }
+    </style>
+  </head>
+  <body>
+    <div id="calendar" style="top: 120px" role="dialog" aria-label="Calendar" hidden><table><tbody></tbody></table></div>
+    <form id="visit">
+      <label for="day">Visit day</label>
+      <input id="day" role="combobox" aria-haspopup="dialog" placeholder="MM/DD" autocomplete="off" />
+      <label><input type="checkbox" id="consent" required /> Consent</label>
+      <button type="button" id="book" disabled>Book</button>
+    </form>
+    <script>
+      const get = (id) => document.getElementById(id);
+      const rows = get('calendar').querySelector('tbody');
+      for (let week = 0; week < 5; week++) {
+        const row = rows.insertRow();
+        for (let at = 1; at <= 7; at++) {
+          const day = week * 7 + at;
+          if (day > 31) continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = day;
+          button.disabled = day < 24;
+          button.onclick = () => {
+            get('day').value = '12/' + day;
+            get('calendar').hidden = true;
+            ready();
+          };
+          row.insertCell().append(button);
+        }
+      }
+      const ready = () => (get('book').disabled = !get('consent').checked || !/^12\/\d\d$/.test(get('day').value));
+      get('consent').onchange = ready;
+      get('day').onclick = () => (get('calendar').hidden = false);
+      get('day').oninput = ready;
+      document.addEventListener('keydown', (event) => event.key === 'Escape' && (get('calendar').hidden = true));
+      get('book').onclick = () => get('visit').insertAdjacentHTML('afterend', '<p role="status">Booked</p><button>Print slip</button>');
+    </script>
+  </body>
+</html>

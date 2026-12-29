@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bookings</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      const bookings = [
+        ['BK-101', 'Ada Fern', 'Pending'],
+        ['BK-102', 'Bo Oak', 'Pending', 'Night desk'],
+        ['BK-107', 'Gil Rue', 'Pending', 'Day desk'],
+        ['BK-108', 'Hal Ivy', 'Pending', 'Back desk'],
+        ['BK-103', 'Cy Elm', 'Confirmed'],
+        ['BK-104', 'Dee Ash', 'Cancelled'],
+        ['BK-105', 'Eve Yew', 'Confirmed'],
+        ['BK-106', 'Flo Bay', 'Pending'],
+      ];
+      const action = { Pending: 'Confirm', Confirmed: 'Check in', Cancelled: 'Reopen' };
+      const main = document.querySelector('main');
+      let seen = Number(sessionStorage.getItem('seen') ?? 100);
+      const list = () => {
+        // The name of this one changes each time the page is loaded.
+        sessionStorage.setItem('seen', String(++seen));
+        main.innerHTML = `<h1>Bookings</h1>
+          <table><tbody>${bookings
+            .map(
+              ([id, guest, status, desk = 'Front desk']) => `<tr><td><a href="/bookings/${id}">${id}</a></td><td>${guest}</td><td>${desk}</td><td><span class="badge">${status}</span></td>
+                <td><button type="button" aria-haspopup="menu" data-id="${id}">Actions</button></td></tr>`,
+            )
+            .join('')}</tbody></table>
+          <div class="note"><button type="button" id="more">⋮<span hidden></span></button></div>`;
+        main.querySelector('#more').setAttribute('aria-label', `More options for the lobby, ${Math.floor(Math.random() * 100000)} visits`);
+        main.querySelector('#more').addEventListener('click', () => main.insertAdjacentHTML('beforeend', '<div role="menu" aria-label="Lobby"><button role="menuitem">Rename lobby</button></div>'));
+        for (const button of main.querySelectorAll('[data-id]')) {
+          button.addEventListener('click', () => {
+            const [, , status] = bookings.find((row) => row[0] === button.dataset.id);
+            main.querySelector('[role=menu]')?.remove();
+            main.insertAdjacentHTML('beforeend', `<div role="menu" aria-label="Booking ${button.dataset.id}"><button role="menuitem">${action[status]}</button></div>`);
+          });
+        }
+        for (const link of main.querySelectorAll('a')) {
+          link.addEventListener('click', (event) => {
+            event.preventDefault();
+            history.pushState(null, '', link.href);
+            show();
+          });
+        }
+      };
+      const show = () => {
+        const found = bookings.find((row) => location.pathname.endsWith(row[0]));
+        if (!found) return list();
+        const extra = { Pending: 'Send reminder', Confirmed: 'Print key card', Cancelled: 'Refund' };
+        main.innerHTML = `<h1>Booking</h1><p>${found[1]}</p><button type="button">Add note</button><button type="button">${extra[found[2]]}</button>`;
+      };
+      show();
+    </script>
+  </body>
+</html>

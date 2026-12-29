@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Repairs</title></head>
+  <body>
+    <div><div><main></main></div></div>
+    <script>
+      const main = document.querySelector('main');
+      const house = location.pathname.match(/^\/property\/(\d)$/)?.[1];
+      if (house) {
+        main.innerHTML = `<h1>Property</h1><p><a href="/">${house === '1' ? '12 Oak Street' : '9 Elm Road'}</a></p><button type="button">Sell</button><button type="button">Demolish</button>`;
+        // A notice beside the page changes how the way to what is on it is written.
+        if (house === '2') document.querySelector('body > div').insertAdjacentHTML('beforeend', '<div>Saved</div>');
+        if (house === '2') document.querySelector('body > div').insertAdjacentHTML('beforebegin', '<div>Draft</div>');
+      } else {
+        const row = (code) => `<tr><td><a href="#" data-code="${code}">${code}</a></td></tr>`;
+        main.innerHTML = `<h1>Repairs</h1><table>${row('RP-201')}${row('RP-202')}</table><button type="button" id="help">Help</button>`;
+        // A drawer named after its record.
+        const open = (title, buttons) => {
+          document.body.insertAdjacentHTML('beforeend', `<div role="dialog" aria-label="${title}">${buttons.map((name) => `<button type="button">${name}</button>`).join('')}</div>`);
+        };
+        main.querySelectorAll('[data-code]').forEach((link) =>
+          link.addEventListener('click', (event) => {
+            event.preventDefault();
+            open(link.dataset.code, ['Close drawer', 'Print', 'Archive']);
+          }),
+        );
+        document.getElementById('help').onclick = () => open('Help', ['Got it', 'Close drawer']);
+      }
+    </script>
+  </body>
+</html>

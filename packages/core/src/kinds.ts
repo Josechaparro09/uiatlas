@@ -49,6 +49,22 @@ export const TAG_KINDS: Record<string, Kind> = {
   textarea: 'textbox',
 };
 
+// The ways a text may hold another, as regular expressions, best first: as a whole word, or as a
+// part that is not cut out of a longer number.
+export function holding(wanted: string): string[] {
+  const text = normalise(wanted);
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const edged = (kind: string) => {
+    const within = new RegExp(kind, 'u');
+    const before = within.test(text.at(0) ?? '') ? `(?<!${kind})` : '';
+    const after = within.test(text.at(-1) ?? '') ? `(?!${kind})` : '';
+    return `${before}${escaped}${after}`;
+  };
+  return [edged('[\\p{L}\\p{N}]'), edged('\\p{N}')];
+}
+
 export function normalise(name: string): string {
-  return name.replace(/\s+/g, ' ').trim().toLowerCase();
+  // Arrows show the state of a sort or a list, and are not part of what a control is called.
+  const bare = name.replace(/[↑↓▲▼▴▾⇅↕]+/g, ' ');
+  return (bare.trim() ? bare : name).replace(/\s+/g, ' ').trim().toLowerCase();
 }

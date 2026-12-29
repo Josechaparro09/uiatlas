@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Signing out</title></head>
+  <body>
+    <main></main>
+    <script>
+      const show = (path) => {
+        history.replaceState(null, '', path);
+        const main = document.querySelector('main');
+        if (path === '/enter') main.innerHTML = '<a href="/quote">Ask for a quote</a>';
+        else if (path === '/quote') main.innerHTML = '<button type="button">Send the quote</button>';
+        else {
+          main.innerHTML = '<button type="button">New event</button><button type="button" id="out">Sign out</button>';
+          document.getElementById('out').onclick = () => (localStorage.removeItem('session'), show('/enter'));
+        }
+      };
+      const signed = Boolean(localStorage.getItem('session'));
+      const path = location.pathname;
+      show(signed ? (path === '/events' ? path : '/events') : path === '/events' ? '/enter' : path === '/quote' ? path : '/enter');
+    </script>
+  </body>
+</html>

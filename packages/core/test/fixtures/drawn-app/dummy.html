@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A list whose input is a dot</title>
+    <style>
+      .box { width: 300px; border: 1px solid #000; padding: 8px; }
+      .dot { width: 0.01px; height: 0.1px; border: 0; padding: 0; opacity: 0; }
+    </style>
+  </head>
+  <body>
+    <label for="doctor">Doctor</label>
+    <div class="box"><div id="value"><span id="shown">Choose a doctor</span><input class="dot" id="doctor" inputmode="none" role="combobox" aria-haspopup="listbox" aria-expanded="false" /></div></div>
+    <ul role="listbox" id="list" hidden><li role="option">Dr. Adams</li><li role="option">Dr. Baker</li></ul>
+    <button type="button" id="next" disabled>Next</button>
+    <script>
+      document.querySelector('.box').onmousedown = () => (list.hidden = false);
+      for (const option of list.children) option.onclick = () => {
+        shown.textContent = option.textContent;
+        list.hidden = true;
+        next.disabled = false;
+      };
+      next.onclick = () => document.body.insertAdjacentHTML('beforeend', '<button>Finish</button>');
+    </script>
+  </body>
+</html>

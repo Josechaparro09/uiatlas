@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A screen that loads while the one before it stays up</title></head>
+  <body>
+    <ul id="menu"><li><a href="/reports">Reports</a></li><li><a href="/staff">Staff</a></li></ul>
+    <script>
+      menu.onclick = (event) => {
+        if (!event.target.closest('a')) return;
+        event.preventDefault();
+        const to = event.target.getAttribute('href');
+        history.pushState(null, '', to);
+        // As code does while the next screen loads: a measurement, and styles for what is to come.
+        setTimeout(() => {
+          const probe = document.body.appendChild(document.createElement('div'));
+          probe.remove();
+          document.head.append(document.createElement('style'));
+        });
+        setTimeout(() => (menu.outerHTML = `<h1>${to.split('/').pop()}</h1><button>Export ${to.split('/').pop()}</button>`), 1500);
+      };
+    </script>
+  </body>
+</html>

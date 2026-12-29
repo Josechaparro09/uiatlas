@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Sent away late after signing out</title></head>
+  <body>
+    <main></main>
+    <script>
+      // The first part of the path says what a signed-out visit waits for before it is sent away.
+      const [, wait, name] = location.pathname.split('/');
+      const show = (page) => {
+        history.replaceState(null, '', `/${wait}/${page}`);
+        const main = document.querySelector('main');
+        if (page === 'enter') main.innerHTML = `<a href="/${wait}/quote">Ask for a quote</a>`;
+        else if (page === 'quote') main.innerHTML = '<button type="button">Send the quote</button>';
+        else {
+          main.innerHTML = '<button type="button">New event</button><button type="button" id="out">Sign out</button>';
+          document.getElementById('out').onclick = () => (localStorage.removeItem('session'), show('enter'));
+        }
+      };
+      if (localStorage.getItem('session')) show('events');
+      else if (name !== 'events') show(name);
+      // After a timer, once the network has long been quiet.
+      else if (wait === 'timer') setTimeout(() => show('enter'), 900);
+      // After code that is slow to arrive, and is asked for every time.
+      else import(`/code.js?${Date.now()}`).then(() => show('enter'));
+    </script>
+  </body>
+</html>

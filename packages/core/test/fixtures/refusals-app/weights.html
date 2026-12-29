@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Weights typed in text boxes for numbers</title></head>
+  <body>
+    <form>
+      <label for="price">Price weight</label> <input id="price" inputmode="decimal" />
+      <label for="time">Time weight</label> <input id="time" inputmode="decimal" />
+      <label for="care">Care weight</label> <input id="care" inputmode="decimal" />
+      <p id="said" role="alert"></p>
+      <button>Save weights</button>
+    </form>
+    <script>
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        const all = [price, time, care].map((box) => Number(box.value));
+        const sum = all.reduce((a, b) => a + b, 0);
+        said.textContent = '';
+        if (sum === 100 && all.every((weight) => weight >= 10)) document.body.insertAdjacentHTML('beforeend', '<button>Apply weights</button>');
+        else said.textContent = `The weights must add up to 100 % (now ${sum} %).`;
+      };
+    </script>
+  </body>
+</html>

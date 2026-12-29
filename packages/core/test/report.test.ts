@@ -111,3 +111,119 @@ describe('report', () => {
     expect(output.summary).not.toContain('%');
   });
 });
+
+describe('a run cut by a limit', () => {
+  const { coverage, summary } = report(
+    config,
+    scanned([code('Export', { line: 2, conditions: ['FLAGS.export'] }), code('Gone', { line: 3 }), code('When', { line: 4, kind: 'textbox' })]),
+    { ...explored([seen('home.when', 'When', { kind: 'date' })], 'seconds'), limit: { hit: 'seconds', queued: ['a', 'b'] } },
+  );
+
+  test('says so first, and how to raise it', () => {
+    expect(summary.split('\n').slice(0, 2)).toEqual([
+      'INCOMPLETE: the exploration stopped at its seconds limit with 2 actions left, so controls may be missing and roles may be incomplete.',
+      'Raise "limits.seconds" (now 1800) in config.json, then run explore and report again.',
+    ]);
+    expect(coverage.rolesIncomplete).toBe(true);
+  });
+
+  test('gives both reasons for an unreached control', () => {
+    expect(coverage.unreached.map((c) => c.reason)).toEqual([
+      'inside condition `FLAGS.export`; the exploration stopped at its seconds limit',
+      'the exploration stopped at its seconds limit',
+    ]);
+  });
+
+  test('confirms a text field seen as a date field when the name is the only one on both sides', () => {
+    expect(coverage.confirmed.map((c) => [c.line, c.ids])).toEqual([[4, ['home.when']]]);
+  });
+});
+
+describe('which place in the code a control comes from', () => {
+  const field = (name: string, file: string, more: Partial<ScanControl> = {}) => code(name, { file, ...more });
+  const sources = (result: ReturnType<typeof report>) =>
+    Object.fromEntries(result.screens.flatMap((screen) => screen.controls.map((c) => [c.id, c.source?.file])));
+
+  test('is the one beside the controls that are certain, or none', () => {
+    const scanned_ = {
+      ...scanned([
+        field('Email', 'src/NewCustomer.tsx'),
+        field('Email', 'src/Login.tsx'),
+        field('Password', 'src/Login.tsx'),
+        field('Cancel', 'src/Edit.tsx'),
+        field('Cancel', 'src/FormActions.tsx'),
+        field('Save customer', 'src/NewCustomer.tsx'),
+        field('Help', 'src/Edit.tsx'),
+        field('Help', 'src/Login.tsx'),
+      ]),
+      imports: { 'src/NewCustomer.tsx': ['src/FormActions.tsx'] },
+    };
+    const result = report(
+      config,
+      scanned_,
+      explored([
+        seen('home.email', 'Email'),
+        seen('home.password', 'Password'),
+        seen('home.new-customer.email', 'Email', { layer: 'New customer' }),
+        seen('home.new-customer.cancel', 'Cancel', { layer: 'New customer' }),
+        seen('home.new-customer.save-customer', 'Save customer', { layer: 'New customer' }),
+        seen('home.other.help', 'Help', { layer: 'Other' }),
+      ]),
+    );
+    expect(sources(result)).toEqual({
+      'home.email': 'src/Login.tsx',
+      'home.password': 'src/Login.tsx',
+      'home.new-customer.email': 'src/NewCustomer.tsx',
+      'home.new-customer.cancel': 'src/FormActions.tsx',
+      'home.new-customer.save-customer': 'src/NewCustomer.tsx',
+      'home.other.help': undefined,
+    });
+  });
+
+  test('gives a link named after data to the place that computes its name', () => {
+    const { coverage } = report(
+      config,
+      scanned([
+        code(null, { kind: 'link', line: 22 }),
+        code(null, { kind: 'link', line: 125, nameExpression: 'order.id', repeated: true }),
+      ]),
+      explored([seen('home.unnamed-1', null, { kind: 'link', samples: ['A-1', 'A-2'] })]),
+    );
+    expect(coverage.confirmed.map((c) => c.line)).toEqual([125]);
+    expect(coverage.unreached.map((c) => c.line)).toEqual([22]);
+  });
+});
+
+describe('several controls seen for one repeated place in the code', () => {
+  test('are one entry of the map', () => {
+    const { screens, coverage } = report(
+      config,
+      scanned([code(null, { nameExpression: '`Remove ${name}`', namePattern: '^remove .+$', repeated: true })]),
+      explored([seen('home.remove', 'Remove Ada', { roles: ['admin'] }), seen('home.remove-2', 'Remove Bo', { roles: ['viewer'] })]),
+    );
+    expect(screens[0]!.controls).toMatchObject([{ id: 'home.remove', name: null, roles: ['admin', 'viewer'], origin: 'confirmed' }]);
+    expect(coverage.totals.browser).toEqual({ total: 1, confirmed: 1, observed: 0, uncertain: 0 });
+    expect(coverage.confirmed[0]!.ids).toEqual(['home.remove']);
+  });
+});
+
+test('a control that a cut run saw for only some roles says so in its screen file', () => {
+  const roles = project('uiatlas', { source: ['../src'], roles: { user: {}, admin: {} } });
+  const marks = (hit: 'seconds' | null, seenBy: string[]) =>
+    report(roles, scanned([]), explored([seen('home.save', 'Save', { roles: seenBy })], hit)).screens[0]!.controls[0]!.rolesIncomplete;
+  expect(marks('seconds', ['user'])).toBe(true);
+  expect(marks('seconds', ['user', 'admin'])).toBeUndefined();
+  expect(marks(null, ['user'])).toBeUndefined();
+});
+
+test('names every item of an unreached list', () => {
+  const { summary } = report(config, scanned([code('', { name: null, nameExpression: 'period', nameOptions: ['Week', 'Month'] })]), explored([]));
+  expect(summary).toContain('button {period} ("Week", "Month")');
+});
+
+test('does not blame a form for what is not of its file', () => {
+  const scanned = scanned2();
+  const explored2 = { ...explored([]), rejected: [{ screen: '/login', button: 'Sign in', error: 'Wrong password' }] };
+  expect(report(config, scanned, explored2).coverage.unreached.map((c) => c.reason).join()).not.toContain('did not accept');
+});
+const scanned2 = () => scanned([code('Save rental')]);

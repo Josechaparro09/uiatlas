@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" /><title>A date field that opens a calendar when clicked</title>
+    <style>.popup { position: absolute; top: 120px; left: 8px; width: 260px; height: 120px; background: #fff; border: 1px solid #000; }</style>
+  </head>
+  <body>
+    <main>
+      <form onsubmit="return false">
+        <label for="day">When</label><input id="day" autocomplete="off" />
+        <button type="button">Save</button>
+      </form>
+    </main>
+    <script>
+      day.onclick = () => {
+        if (document.querySelector('.popup')) return;
+        const popup = document.createElement('div');
+        popup.className = 'popup';
+        popup.innerHTML = '<button type="button">Next month</button><table role="grid"><tr><td><button type="button">14</button></td></tr></table>';
+        popup.querySelector('button').onclick = () => popup.insertAdjacentHTML('beforeend', '<button type="button">This year</button>');
+        popup.querySelector('td button').onclick = () => ((day.value = '2027-01-14'), popup.remove());
+        document.body.append(popup);
+      };
+      document.addEventListener('mousedown', (event) => {
+        const popup = document.querySelector('.popup');
+        if (popup && !popup.contains(event.target) && event.target !== day) popup.remove();
+      });
+    </script>
+  </body>
+</html>

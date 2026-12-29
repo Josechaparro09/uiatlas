@@ -54,6 +54,7 @@ export function resolveImport(specifier: string, from: string, files: { has(path
     for (const root of roots) bases.push(join(root, clean.slice(2)), join(root, 'src', clean.slice(2)));
   } else if (/\.html?$/i.test(from)) bases.push(resolve(dirname(from), clean));
   for (const base of bases) {
+    if (base.includes('*')) continue;
     const stem = base.replace(/\.(m?js|jsx)$/, '');
     const candidates = [base, ...['.ts', '.tsx', '.js', '.jsx', '.mjs'].flatMap((ext) => [stem + ext, join(base, `index${ext}`)])];
     const match = candidates.find((candidate) => files.has(candidate));
@@ -61,6 +62,31 @@ export function resolveImport(specifier: string, from: string, files: { has(path
   }
   return undefined;
 }
+
+// The files that an import of many at once, or of a name only known when it runs, may load.
+export function resolveImports(specifier: string, from: string, files: Set<string>, roots: string[]): string[] {
+  const clean = specifier.replace(/[?#].*$/, '');
+  if (!clean.includes('*')) return [resolveImport(specifier, from, files, roots) ?? []].flat();
+  // Without a folder to look in, anything would match.
+  if (!/^([./]|[@~]\/)[^*]*\//.test(clean)) return [];
+  const bases = clean.startsWith('.')
+    ? [resolve(dirname(from), clean)]
+    : roots.flatMap((root) => (/^[@~]\//.test(clean) ? [join(root, clean.slice(2)), join(root, 'src', clean.slice(2))] : [join(root, clean), join(dirname(root), clean)]));
+  const slashed = (path: string) => path.replaceAll('\\', '/');
+  const patterns = bases.map((base) => {
+    const source = slashed(base)
+      .split(/(\*\*\/|\*\*|\*|\{[^}]*\})/)
+      .map((part) =>
+        part === '**/' ? '(.*/)?' : part === '**' ? '.*' : part === '*' ? '[^/]*' : /^\{.*\}$/.test(part) ? `(${part.slice(1, -1).split(',').map(literal).join('|')})` : literal(part),
+      )
+      .join('');
+    // One loaded by name may leave out the extension, or name a folder.
+    return new RegExp(`^${source}((/index)?\\.(tsx|jsx|ts|js|mjs))?$`);
+  });
+  return [...files].filter((file) => file !== from && patterns.some((pattern) => pattern.test(slashed(file))));
+}
+
+const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // Everything that can be loaded starting from the entry files.
 export function reachableFrom(entries: string[], imports: Map<string, string[]>): Set<string> {

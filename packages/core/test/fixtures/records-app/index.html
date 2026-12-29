@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Tools</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      const items = [
+        ['u14', 'Drill', 'Ready'],
+        ['u15', 'Ladder', 'Ready'],
+        ['u16', 'Mixer', 'Broken'],
+        ['u17', 'Saw', 'Ready'],
+        ['u18', 'Pump', 'Broken'],
+        ['u19', 'Lift', 'Ready'],
+      ];
+      const main = document.querySelector('main');
+      const id = location.pathname.split('/')[2];
+      const item = items.find((row) => row[0] === id);
+      main.innerHTML = item
+        ? `<h1>${item[1]}</h1><button type="button">Add note</button>${item[2] === 'Broken' ? '<button type="button">Send to repair</button>' : ''}`
+        : `<h1>Tools</h1><table><tbody>${items.map(([code, name, state]) => `<tr><td><a href="/tools/${code}">${name}</a></td><td>${state}</td></tr>`).join('')}</tbody></table>`;
+    </script>
+  </body>
+</html>

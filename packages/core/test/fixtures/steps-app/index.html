@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Steps</title>
+  </head>
+  <body>
+    <main>
+      <h1>Steps</h1>
+      <p role="status"></p>
+
+      <!-- The button that goes on is not the last one. -->
+      <section id="draft">
+        <form novalidate><label>Trip name <input name="trip" required /></label></form>
+        <div><button type="button" class="go">Continue</button> <button type="button" class="keep">Keep for later</button></div>
+      </section>
+
+      <!-- A field that starts with a value nothing can be done with. -->
+      <section id="count">
+        <form><label>Seats <input type="number" name="seats" value="0" /></label><button type="button" disabled>Reserve</button></form>
+      </section>
+
+      <!-- Each step asks for one required field, in the same place. -->
+      <section id="same">
+        <form novalidate><label>Guest <input name="guest" required /></label><button type="submit">Next</button></form>
+      </section>
+
+      <!-- The button that saves is above the form. -->
+      <section id="header">
+        <div><h2>Profile</h2><button type="button">Save profile</button></div>
+        <form><label>Nickname <input name="nickname" /></label></form>
+      </section>
+
+      <!-- The form has a button of its own, which only adds to it; the one that goes on is outside. -->
+      <section id="lines">
+        <form><label>Item <input name="item" /></label><button type="button" class="more">Add another line</button></form>
+        <div><button type="button" class="go" disabled>Order lines</button></div>
+      </section>
+
+      <!-- A choice brings up more to answer, and the button never becomes usable. -->
+      <section id="stuck">
+        <form><label>Reason <select name="reason"><option value="">Pick a reason</option><option>Damage</option></select></label><div></div></form>
+        <div><button type="button" disabled>Report it</button></div>
+      </section>
+    </main>
+    <script>
+      const status = document.querySelector('[role=status]');
+      for (const form of document.forms) form.addEventListener('submit', (event) => event.preventDefault());
+
+      const draft = document.getElementById('draft');
+      draft.querySelector('.go').onclick = () => {
+        if (draft.querySelector('input').value) draft.innerHTML = '<button type="button">Print the trip</button>';
+        else status.textContent = 'Name the trip';
+      };
+      draft.querySelector('.keep').onclick = () => (status.textContent = 'Kept');
+
+      const count = document.getElementById('count');
+      const reserve = count.querySelector('button');
+      count.querySelector('input').oninput = (event) => (reserve.disabled = !(Number(event.target.value) > 0));
+      reserve.onclick = () => (count.innerHTML = '<button type="button">Print the seats</button>');
+
+      const same = document.getElementById('same');
+      const form = same.querySelector('form');
+      let step = 1;
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        if (!form.querySelector('input').value) return;
+        step++;
+        if (step === 2) form.innerHTML = '<label>Room <input name="room" required /></label><button type="submit">Next</button>';
+        else same.innerHTML = '<button type="button">Print the stay</button>';
+      };
+
+      const header = document.getElementById('header');
+      header.querySelector('button').onclick = () => {
+        if (header.querySelector('input').value) header.innerHTML = '<button type="button">Print the profile</button>';
+      };
+      const lines = document.getElementById('lines');
+      const order = lines.querySelector('.go');
+      lines.querySelector('input').oninput = (event) => (order.disabled = !event.target.value);
+      order.onclick = () => (lines.innerHTML = '<button type="button">Print the lines</button>');
+
+      const stuck = document.getElementById('stuck');
+      stuck.querySelector('select').onchange = () =>
+        (stuck.querySelector('form > div').innerHTML = '<label><input type="radio" name="side" /> Front side</label>');
+    </script>
+  </body>
+</html>

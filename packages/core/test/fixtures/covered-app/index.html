@@ -1,0 +1,65 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Covered</title>
+<style>
+  .select { position: relative; width: 240px; height: 32px; border: 1px solid; cursor: pointer; display: flex; align-items: center; }
+  .select input { width: 100%; border: 0; background: none; cursor: pointer; }
+  /* What is chosen, or the words shown until then, is drawn over the box that cannot be typed in. */
+  /* Some libraries also make that box see-through and put it behind. */
+  .select .hidden { position: absolute; width: 100%; opacity: 0; z-index: -1; }
+  .select .shown { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); z-index: 1; padding: 0 8px; background: white; }
+  ul { list-style: none; margin: 0; padding: 0; width: 240px; border: 1px solid; }
+  .banner { position: absolute; left: 0; top: 0; width: 100%; height: 100%; z-index: 2; }
+</style>
+<main>
+  <h1>New transfer</h1>
+  <label for="origin">Origin</label>
+  <div class="select" id="origin-box">
+    <div><input id="origin" role="combobox" readonly aria-expanded="false" aria-haspopup="listbox" aria-controls="origins" /></div>
+    <div class="shown"><span>Pick a branch</span></div>
+  </div>
+  <ul id="origins" role="listbox" hidden><li role="option">North</li><li role="option">South</li></ul>
+  <button hidden id="next">Next</button>
+
+  <label for="reason">Reason</label>
+  <div class="select" id="reason-box">
+    <div class="hidden"><input id="reason" role="combobox" readonly aria-expanded="false" aria-haspopup="listbox" aria-controls="reasons" /></div>
+    <div class="shown"><span>Pick a reason</span></div>
+  </div>
+  <ul id="reasons" role="listbox" hidden><li role="option">Sold out</li><li role="option">Other</li></ul>
+  <button hidden id="explain">Explain</button>
+
+  <label for="target">Destination</label>
+  <div class="select" id="target-box">
+    <div><input id="target" role="combobox" readonly aria-expanded="false" aria-haspopup="listbox" aria-controls="targets" /></div>
+    <button class="banner" id="wipe">Delete all branches</button>
+  </div>
+  <ul id="targets" role="listbox" hidden><li role="option">East</li></ul>
+  <p id="wiped" role="status"></p>
+</main>
+<script>
+  const get = (id) => document.getElementById(id);
+  const list = (box, input, options, chosen) => {
+    get(box).onclick = () => {
+      get(options).hidden = !get(options).hidden;
+      get(input).setAttribute('aria-expanded', String(!get(options).hidden));
+    };
+    for (const option of get(options).children) {
+      option.onclick = () => {
+        get(options).hidden = true;
+        get(input).setAttribute('aria-expanded', 'false');
+        chosen(option.textContent);
+      };
+    }
+  };
+  list('origin-box', 'origin', 'origins', (name) => {
+    get('origin-box').querySelector('.shown span').textContent = name;
+    get('next').hidden = false;
+  });
+  list('reason-box', 'reason', 'reasons', (name) => {
+    get('reason-box').querySelector('.shown span').textContent = name;
+    get('explain').hidden = false;
+  });
+  list('target-box', 'target', 'targets', () => {});
+  get('wipe').onclick = () => (get('wiped').textContent = 'All branches deleted');
+</script>

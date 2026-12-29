@@ -146,7 +146,7 @@ describe('a form that enables its button once filled', () => {
 });
 
 describe('reset', () => {
-  test('is called before each replayed path', async () => {
+  test('is called once when nothing is written', async () => {
     let resets = 0;
     const server = await serve('vanilla-app', (request, response) => {
       if (request.url !== '/api/reset') return false;
@@ -156,6 +156,6 @@ describe('reset', () => {
     });
     const result = await run(server, { writes: 'allow', reset: { method: 'POST', path: '/api/reset' }, limits: { actions: 2 } });
     await server.close();
-    expect(resets).toBe(1 + result.actions);
+    expect(resets).toBe(1);
   });
 });

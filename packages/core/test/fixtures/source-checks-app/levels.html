@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Choices drawn beside a list that is only read out</title>
+    <style>[role=listbox] { width: 0; height: 0; overflow: hidden } [role=option] { height: 20px; width: 80px } .item { height: 30px }</style>
+  </head>
+  <body>
+    <form>
+      <label for="level">Level</label> <input id="level" role="combobox" readonly aria-expanded="false" aria-controls="levels" />
+      <div id="popup"></div>
+      <p id="said"></p>
+      <button>Join level</button>
+    </form>
+    <script>
+      const all = ['Junior', 'Middle', 'Senior', 'Expert'];
+      level.onclick = () => {
+        level.setAttribute('aria-expanded', 'true');
+        // As a long list does that draws only what is in view, and reads out less still.
+        popup.innerHTML = `<div id="levels" role="listbox">${all.slice(0, 2).map((name) => `<div role="option">${name}</div>`).join('')}</div>
+          <div>${all.map((name) => `<div class="item" title="${name}">${name}</div>`).join('')}</div>`;
+        for (const item of popup.querySelectorAll('.item')) {
+          item.onclick = () => {
+            level.value = item.title;
+            level.setAttribute('aria-expanded', 'false');
+            popup.innerHTML = '';
+          };
+        }
+      };
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        if (level.value === 'Senior') document.body.insertAdjacentHTML('beforeend', '<button>Print badge</button>');
+        else said.textContent = 'Only the third level may join';
+      };
+    </script>
+  </body>
+</html>

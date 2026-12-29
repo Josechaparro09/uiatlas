@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Orders</title></head>
+  <body>
+    <h1>Orders</h1>
+    <table>
+      <tr>
+        <td><button type="button" aria-label="miércoles, 12 de agosto de 2026">12</button></td>
+        <td><button type="button" aria-label="jueves, 13 de agosto de 2026">13</button></td>
+      </tr>
+      <tr>
+        <td><button type="button" aria-label="lunes, 3 de agosto de 2026">3</button></td>
+        <td><button type="button" aria-label="martes, 4 de agosto de 2026">4</button></td>
+      </tr>
+    </table>
+
+    <div>
+      <button type="button" aria-label="Tag red">R</button>
+      <button type="button" aria-label="Tag green">G</button>
+    </div>
+
+    <table>
+      <tr><td>CV-10231</td><td><button type="button">Open</button></td></tr>
+      <tr><td>CV-10232</td><td><button type="button">Open</button></td></tr>
+      <tr><td>Ann</td><td><button type="button">Open</button></td></tr>
+      <tr><td>Annabel</td><td><button type="button">Open</button></td></tr>
+      <tr><td>Zoe</td><td><button type="button" aria-label="Approve order">A</button> <button type="button" aria-label="Reject order">R</button></td></tr>
+    </table>
+
+    <button type="button" id="create">Create order</button>
+    <table>
+      <thead>
+        <tr><th>Order</th><th>Date</th><th aria-label="Packages, not sorted"><button type="button">Packages ↕</button></th><th>Notes</th></tr>
+      </thead>
+      <tbody id="orders"></tbody>
+    </table>
+    <div role="grid" id="grid">
+      <div role="row"><span role="columnheader">Lot</span> <span role="columnheader">Units <span style="position: absolute; width: 1px; height: 1px; overflow: hidden">sort ascending</span></span></div>
+    </div>
+    <div id="cards"></div>
+    <!-- Headings in a table of their own, so that they stay while the rows scroll. -->
+    <section>
+      <div><div><table><thead><tr><th>Payer</th><th>Total</th><th>Day</th></tr></thead></table></div>
+      <div><table><tbody id="payments"></tbody></table></div></div>
+    </section>
+    <section>
+      <div><div><table><thead><tr><th>Van</th><th>Seats</th><th>Total</th></tr></thead></table></div>
+      <div><table><tbody><tr><td>V-1</td><td>5</td><td>8</td></tr></tbody></table></div></div>
+    </section>
+    <table><tbody id="bare"></tbody></table>
+    <output id="picked" role="status"></output>
+    <script>
+      document.addEventListener('click', (event) => {
+        const button = event.target.closest('button');
+        if (!button) return;
+        const row = button.closest('tr');
+        document.getElementById('picked').textContent = `Picked ${button.getAttribute('aria-label') ?? row?.cells[0].textContent ?? button.textContent}`;
+      });
+      document.getElementById('create').addEventListener('click', () => {
+        document.getElementById('orders').innerHTML =
+          '<tr><td>CV-3</td><td>3 May</td><td>2</td><td>Leave at the back door of the warehouse, ring the bell twice and ask for the night shift, gate 7</td></tr>';
+        document.getElementById('grid').insertAdjacentHTML('beforeend', '<div role="row"><span role="gridcell">L-8</span> <span role="gridcell">12</span></div>');
+        document.getElementById('payments').innerHTML = '<tr><td>K-7</td><td>90</td><td>4 May</td></tr>';
+        document.getElementById('bare').innerHTML = '<tr><td>B-2</td><td>61</td><td>5 May</td></tr>';
+        document.getElementById('cards').innerHTML = '<article><h2>Van 5</h2><dl><dt>Driver</dt><dd>Sam</dd><dt>Stops</dt><dd>4</dd></dl></article>';
+      });
+    </script>
+  </body>
+</html>

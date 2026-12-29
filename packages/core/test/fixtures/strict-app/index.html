@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Stay</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      const main = document.querySelector('main');
+      main.innerHTML = `<h1>New stay</h1><form novalidate>
+        <label>Arrival <input type="date" name="from" /></label>
+        <label>Departure <input type="date" name="to" /></label>
+        <label>Cheapest price <input type="number" name="min" /></label>
+        <label>Highest price <input type="number" name="max" /></label>
+        <label>Guests <input type="text" inputmode="numeric" name="guests" /></label>
+        <label>Plate <input type="text" pattern="[A-Z]{3}-\\d{4}" name="plate" /></label>
+        <label>Password <input type="password" name="password" /></label>
+        <label>Repeat password <input type="password" name="again" /></label>
+        <p id="problem"></p>
+        <button type="button">Next</button>
+      </form>`;
+      const form = main.querySelector('form');
+      form.querySelector('button').addEventListener('click', () => {
+        const v = Object.fromEntries(new FormData(form));
+        const guests = form.elements.guests;
+        guests.removeAttribute('aria-invalid');
+        const problem = !v.from || v.to <= v.from
+          ? 'Departure must be after arrival'
+          : Number(v.max) <= Number(v.min)
+            ? 'The highest price must be above the cheapest'
+            : Number(v.guests) < 2 || Number(v.guests) > 4
+              ? (guests.setAttribute('aria-invalid', 'true'), 'Choose between 2 and 4 guests')
+              : !/^[A-Z]{3}-\d{4}$/.test(v.plate) ? 'Wrong plate' : v.password !== v.again || !v.password ? 'Passwords differ' : '';
+        form.querySelector('#problem').textContent = problem;
+        if (problem) return;
+        main.innerHTML = `<form><label>Access code <input name="code" /></label><p role="alert"></p><button type="submit">Open booking</button></form>`;
+        main.querySelector('form').addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (main.querySelector('input').value !== 'SESAME') {
+            main.querySelector('[role=alert]').textContent = 'That code is not known';
+            return;
+          }
+          main.innerHTML = '<button type="button">Confirm stay</button>';
+        });
+      });
+    </script>
+  </body>
+</html>

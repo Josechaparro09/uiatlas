@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Orders</title></head>
+  <body>
+    <main>
+      <h1>Orders</h1>
+      <label>Search <input type="search" /></label>
+      <table>
+        <thead><tr><th>Order</th><th>Customer</th><th>Price</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <p id="detail"></p>
+    </main>
+    <script>
+      const body = document.querySelector('tbody');
+      for (const [order, customer, part] of [['A-1', 'Ada', 'Lamp'], ['A-2', 'Bo', 'Desk'], ['A-3', 'Cy', 'Chair']]) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td><a href="#">${order}</a></td><td>${customer}</td><td></td>`;
+        body.append(row);
+        // One button takes the place of the other in the same cell.
+        const price = () => {
+          const edit = document.createElement('button');
+          edit.textContent = `Edit price of ${part}`;
+          edit.addEventListener('click', () => {
+            const save = document.createElement('button');
+            save.textContent = 'Save';
+            save.addEventListener('click', price);
+            row.cells[2].replaceChildren(save, ` ${part}`);
+          });
+          row.cells[2].replaceChildren(edit, ` ${part}`);
+        };
+        price();
+        row.querySelector('a').addEventListener('click', (event) => {
+          event.preventDefault();
+          document.getElementById('detail').textContent = `Opened ${order} for ${customer}`;
+        });
+      }
+      const rows = [...body.rows];
+      document.querySelector('input').addEventListener('input', (event) => {
+        body.replaceChildren(...rows.filter((row) => row.textContent.includes(event.target.value)));
+      });
+    </script>
+  </body>
+</html>

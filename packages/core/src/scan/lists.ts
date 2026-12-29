@@ -8,17 +8,37 @@ export type Values = Map<string, string[]>;
 
 const KEEPS_ITEMS = new Set(['filter', 'slice', 'sort', 'toSorted', 'reverse', 'toReversed']);
 
-// What a constant of a module is set to, including what is pushed into it later.
-export function valueOf(module: Module, name: string): Node | undefined {
-  let found: Node | undefined;
-  const added: Node[] = [];
+interface Constant {
+  found?: Node;
+  added: Node[];
+}
+
+const constants = new WeakMap<Module, Map<string, Constant>>();
+
+// Every constant of a module with what is pushed into it, gathered once for all the times it is asked.
+function constantsOf(module: Module): Map<string, Constant> {
+  const known = constants.get(module);
+  if (known) return known;
+  const all = new Map<string, Constant>();
+  const entry = (name: string) => {
+    const constant = all.get(name) ?? { added: [] };
+    all.set(name, constant);
+    return constant;
+  };
   const visit = (node: Node) => {
-    if (!found && node.type === 'VariableDeclarator' && node.id.name === name && node.init) found = node.init;
+    if (node.type === 'VariableDeclarator' && node.id.name && node.init) entry(node.id.name).found ??= node.init;
     const callee = node.type === 'CallExpression' ? node.callee : undefined;
-    if (callee?.object?.name === name && ['push', 'unshift'].includes(callee.property.name)) added.push(...node.arguments);
+    if (callee?.object?.name && ['push', 'unshift'].includes(callee.property.name)) entry(callee.object.name).added.push(...node.arguments);
     children(node).forEach(visit);
   };
   visit(module.program);
+  constants.set(module, all);
+  return all;
+}
+
+// What a constant of a module is set to, including what is pushed into it later.
+export function valueOf(module: Module, name: string): Node | undefined {
+  const { found, added } = constantsOf(module).get(name) ?? { added: [] };
   if (!found || !added.length) return found;
   const spread: Node = { type: 'SpreadElement', argument: found, start: found.start, end: found.end };
   return { type: 'ArrayExpression', elements: [spread, ...added], start: found.start, end: found.end };

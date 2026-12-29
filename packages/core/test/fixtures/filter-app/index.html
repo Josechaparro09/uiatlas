@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+  </head>
+  <body>
+    <main>
+      <h1>Orders</h1>
+      <div>
+        <label>Since <input type="date" id="since" /></label>
+        <label>Until <input type="date" id="until" /></label>
+        <button type="button" id="apply">Apply period</button>
+      </div>
+      <div id="found"></div>
+      <form id="address">
+        <label>Country <select id="country"><option value="">-</option><option>Chile</option><option>Peru</option></select></label>
+        <label>City <select id="city" disabled><option value="">-</option></select></label>
+        <button type="submit" id="save" disabled>Save address</button>
+      </form>
+      <div id="saved"></div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      $('apply').onclick = () => {
+        $('found').innerHTML = $('since').value && $('until').value > $('since').value ? '<button type="button">Export period</button>' : '<p role="alert">Pick a period</p>';
+      };
+      $('country').onchange = () => {
+        $('city').disabled = false;
+        $('city').innerHTML = '<option value="">-</option><option>Capital</option>';
+      };
+      $('city').onchange = () => ($('save').disabled = !$('city').value);
+      $('address').onsubmit = (event) => {
+        event.preventDefault();
+        $('saved').innerHTML = '<button type="button">Print label</button>';
+      };
+    </script>
+  </body>
+</html>

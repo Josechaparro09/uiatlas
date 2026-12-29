@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Orders</title></head>
+  <body>
+    <h1>Orders</h1>
+    <button type="button" id="save">Save</button>
+    <script>
+      document.getElementById('save').onclick = async () => {
+        await fetch('/save', { method: 'POST' });
+        document.body.insertAdjacentHTML('beforeend', '<button type="button">Undo</button>');
+      };
+    </script>
+  </body>
+</html>

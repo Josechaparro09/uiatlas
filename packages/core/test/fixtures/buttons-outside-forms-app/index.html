@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Loans</title>
+    <style>[role=menu] { position: absolute; background: #eee; }</style>
+  </head>
+  <body>
+    <main>
+      <h1>Loans</h1>
+      <div role="tablist">
+        <button type="button" role="tab" aria-selected="true">Open</button>
+        <button type="button" role="tab" aria-selected="false">Returned</button>
+      </div>
+      <table>
+        <thead><tr><th>Book</th><th>State</th><th></th></tr></thead>
+        <tbody id="loans"></tbody>
+      </table>
+      <table>
+        <thead><tr><th>Book</th><th>Member</th><th>State</th><th></th></tr></thead>
+        <tbody id="holds">
+          <tr><td>Dune</td><td><button type="button">Ada Fern</button></td><td>On shelf</td><td><button type="button">Hand over</button></td></tr>
+          <tr><td>Emma</td><td><button type="button">Bo Oak</button></td><td>Waiting</td><td><button type="button">Set aside</button></td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Account</th><th>Access</th></tr></thead>
+        <tbody>
+          <tr><td>desk@example.test</td><td><button type="button">Activate</button></td></tr>
+          <tr><td>front@example.test</td><td><button type="button">Suspend</button></td></tr>
+        </tbody>
+      </table>
+      <table>
+        <thead><tr><th>Shelf</th><th>Title</th></tr></thead>
+        <tbody><tr><td>3</td><td><button type="button">Dune</button></td></tr><tr><td>4</td><td><button type="button">Emma</button></td></tr></tbody>
+      </table>
+    </main>
+    <script>
+      const rows = {
+        Open: [['Hamlet', 'Out'], ['Ulysses', 'Out']],
+        Returned: [['Beloved', 'Returned'], ['Walden', 'Returned']],
+      };
+      const items = { Out: ['Renew'], Returned: ['Reopen'] };
+      let menu;
+      const show = (tab) => {
+        document.getElementById('loans').innerHTML = rows[tab]
+          .map(([book, state]) => `<tr><td>${book}</td><td>${state}</td><td><button type="button" aria-haspopup="menu">Actions</button></td></tr>`)
+          .join('');
+        for (const button of document.querySelectorAll('#loans button')) {
+          button.onclick = () => {
+            menu?.remove();
+            menu = document.createElement('div');
+            menu.setAttribute('role', 'menu');
+            const state = button.closest('tr').children[1].textContent;
+            menu.innerHTML = items[state].map((item) => `<button type="button" role="menuitem">${item}</button>`).join('');
+            document.body.append(menu);
+          };
+        }
+      };
+      for (const tab of document.querySelectorAll('[role=tab]')) tab.onclick = () => show(tab.textContent);
+      show('Open');
+    </script>
+  </body>
+</html>

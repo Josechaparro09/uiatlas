@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Lease</title></head>
+  <body>
+    <main>
+      <h1>Lease</h1>
+      <!-- A date shown by a button with no label of its own; its calendar is drawn outside the field. -->
+      <div><span>Start date</span> <button type="button" id="start" aria-label="Start date" aria-haspopup="dialog">Pick a date</button></div>
+      <button type="button" id="end" aria-label="End date">Pick a date</button>
+      <p id="said"></p>
+    </main>
+    <script>
+      const month = (at) => new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(at);
+      let shown = new Date(Date.UTC(2026, 10, 1));
+      const draw = (popover) => {
+        const days = new Date(Date.UTC(shown.getUTCFullYear(), shown.getUTCMonth() + 1, 0)).getUTCDate();
+        const cells = Array.from({ length: days }, (_, at) => {
+          const value = `${shown.toISOString().slice(0, 7)}-${String(at + 1).padStart(2, '0')}`;
+          return `<td role="gridcell"><div role="button" tabindex="0" data-value="${value}">${at + 1}</div></td>`;
+        });
+        const weeks = Array.from({ length: Math.ceil(cells.length / 7) }, (_, at) => `<tr>${cells.slice(at * 7, at * 7 + 7).join('')}</tr>`);
+        popover.innerHTML = `<header><button type="button" aria-label="Previous month">&lt;</button><span>${month(shown)}</span><button type="button" aria-label="Next month">&gt;</button></header><table role="grid"><tbody>${weeks.join('')}</tbody></table>`;
+        popover.querySelectorAll('header button').forEach((button, at) =>
+          button.addEventListener('click', () => {
+            shown = new Date(Date.UTC(shown.getUTCFullYear(), shown.getUTCMonth() + (at ? 1 : -1), 1));
+            draw(popover);
+          }),
+        );
+        popover.querySelectorAll('[data-value]').forEach((day) =>
+          day.addEventListener('click', () => {
+            document.getElementById('start').textContent = day.dataset.value;
+            document.getElementById('said').textContent = `Starts ${day.dataset.value}`;
+            popover.remove();
+          }),
+        );
+      };
+      document.getElementById('start').addEventListener('click', () => {
+        document.body.insertAdjacentHTML('beforeend', '<div role="dialog" id="popover" style="position: absolute; top: 80px; left: 20px; background: white"></div>');
+        draw(document.getElementById('popover'));
+      });
+    </script>
+  </body>
+</html>

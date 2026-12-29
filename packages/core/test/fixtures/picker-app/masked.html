@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Masked date</title>
+  </head>
+  <body>
+    <form id="visit">
+      <label for="day">Visit day</label>
+      <input id="day" placeholder="MM/DD/YYYY" autocomplete="off" />
+      <button type="button" id="book" disabled>Book</button>
+    </form>
+    <script>
+      const day = document.getElementById('day');
+      let digits = '';
+      const draw = () => {
+        const text = digits.padEnd(8, '_');
+        day.value = digits ? `${text.slice(0, 2)}/${text.slice(2, 4)}/${text.slice(4)}` : '';
+        document.getElementById('book').disabled = digits.length < 8;
+      };
+      // Only keys are heard: what is written into it at once is thrown away.
+      day.onkeydown = (event) => {
+        if (/^\d$/.test(event.key)) digits = (digits.length < 8 ? digits : '') + event.key;
+        else if (event.key === 'Backspace') digits = digits.slice(0, -1);
+        else return;
+        event.preventDefault();
+        draw();
+      };
+      day.oninput = draw;
+      document.getElementById('book').onclick = () => document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>');
+    </script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A second step that takes nothing</title></head>
+  <body>
+    <main></main>
+    <script>
+      const main = document.querySelector('main');
+      const step = (label, ok, then) => {
+        main.innerHTML = `<form onsubmit="return false"><label for="f">${label}</label><input id="f" /><p id="said" role="alert"></p><button type="button" id="next">Next</button></form>`;
+        next.onclick = () => (ok(f.value) ? then() : (said.textContent = `${label} is not known`));
+      };
+      step('Name', (v) => v.length > 0, () => step('Voucher', (v) => v === 'only-the-office-knows', () => (main.innerHTML = 'Done')));
+    </script>
+  </body>
+</html>

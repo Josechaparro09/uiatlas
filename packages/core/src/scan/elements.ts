@@ -14,14 +14,25 @@ export function fromJsx(node: Node, code: string): Element {
   for (const attribute of node.openingElement.attributes) {
     if (attribute.type === 'JSXSpreadAttribute') {
       el.spread = true;
+      // {...register('qty')}: the form's name for the field.
+      const { callee, arguments: args = [] } = attribute.argument;
+      if (callee?.name === 'register' && typeof args[0]?.value === 'string') el.attrs.set('name', [args[0].value]);
       continue;
     }
     const name = jsxTag(attribute.name);
     if (HANDLER.test(name)) el.clickable = true;
-    el.attrs.set(name === 'htmlFor' ? 'for' : name, attribute.value ? partsOf(attribute.value, code) : ['true']);
+    el.attrs.set(name === 'htmlFor' ? 'for' : name, attribute.value ? (writtenInside(attribute.value, code) ?? partsOf(attribute.value, code)) : ['true']);
   }
   el.text = jsxText(node, code);
   return el;
+}
+
+// A name given as elements, such as title={<TabText>Summary</TabText>}: the text inside them.
+function writtenInside(value: Node, code: string): Part[] | undefined {
+  const expression = value.type === 'JSXExpressionContainer' ? value.expression : value;
+  if (expression.type !== 'JSXElement' && expression.type !== 'JSXFragment') return undefined;
+  const text = jsxText(expression, code);
+  return text.some((part) => typeof part !== 'string' || part.trim()) ? text : undefined;
 }
 
 const containsJsx = (node: Node): boolean => node.type === 'JSXElement' || node.type === 'JSXFragment' || children(node).some(containsJsx);
@@ -33,7 +44,7 @@ function jsxText(node: Node, code: string): Part[] {
     if (child.type === 'JSXFragment') return jsxText(child, code);
     if (child.type !== 'JSXElement') return [];
     const inner = fromJsx(child, code);
-    if (nativeKind(inner) || inner.tag === 'svg') return [];
+    if (nativeKind(inner) || inner.tag === 'svg' || literal(inner.attrs.get('aria-hidden')) === 'true') return [];
     return inner.attrs.get('aria-label') ?? inner.attrs.get('alt') ?? inner.text;
   });
 }

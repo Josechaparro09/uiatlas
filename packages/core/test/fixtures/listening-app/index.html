@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Listening</title>
+<style>
+  .sortable { cursor: pointer; }
+</style>
+<main>
+  <h1>Stock</h1>
+  <button type="button" id="download"><svg width="16" height="16"><rect width="16" height="16" /></svg></button>
+  <button type="button">Print labels</button>
+  <table>
+    <thead><tr><th>Code</th><th class="sortable">Units</th><th>State</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>CEM-1</td><td>40</td><td><span class="tag">Active</span></td><td><button type="button">Adjust</button></td></tr>
+      <tr><td>CEM-2</td><td>12</td><td><span class="tag">Active</span></td><td><button type="button">Adjust</button></td></tr>
+    </tbody>
+  </table>
+</main>
+<script>
+  // As component libraries do: every heading and tag tells whoever asks that it was clicked.
+  for (const el of document.querySelectorAll('th, .tag')) el.addEventListener('click', () => {});
+</script>

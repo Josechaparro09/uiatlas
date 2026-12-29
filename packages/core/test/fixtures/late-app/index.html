@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Late</title>
+  </head>
+  <body>
+    <script>
+      // Draws a while after it loaded, with nothing on the network and no timer, as when a large module
+      // is still being compiled.
+      const channel = new MessageChannel();
+      const from = performance.now();
+      channel.port1.onmessage = () => {
+        if (performance.now() - from < 1200) return channel.port2.postMessage(0);
+        document.body.innerHTML = '<main><button type="button">Arrived</button></main>';
+      };
+      channel.port2.postMessage(0);
+    </script>
+  </body>
+</html>

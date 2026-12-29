@@ -6,9 +6,9 @@ import { resolveImport } from './files.ts';
 import { parseMarkup } from './markup.ts';
 import { markupControls } from './markup-controls.ts';
 import { entriesOf, itemParameter, itemValues, valueOf, withOptions, type Values } from './lists.ts';
-import { element, literal, nativeKind, type Element, type Part } from './model.ts';
+import { element, literal, nameOf, nativeKind, type Element, type Part, isLabelProp, isButtonTextProp, isNameKey } from './model.ts';
 import { children, isFunction, readModule, type Definition, type Module, type Node } from './module.ts';
-import { firstText, fromCall, fromJsx, setProperty } from './elements.ts';
+import { firstText, fromCall, fromJsx, jsxTag, setProperty } from './elements.ts';
 import { componentLookup, forwardsProps, functionLookup, instantiate, type Template } from './templates.ts';
 import { partsOf, propertiesOf, source } from './values.ts';
 
@@ -24,6 +24,46 @@ export interface Found {
   scope: string;
   // The variable the element is kept in, when it is added to the page separately.
   variable?: string | undefined;
+  // Made from the list that was given to a component.
+  expanded?: boolean;
+  // Inside a dialog or a drawer.
+  layered?: boolean | undefined;
+  // The label of the wrapper around it, for a control that has no name of its own.
+  wrapper?: Part[] | undefined;
+  // What the code calls the field, for one whose name cannot be read.
+  hint?: string | undefined;
+  // A text given to a component of a library for one of its buttons, which may be listed already.
+  restates?: boolean;
+}
+
+// A text the code gives as a name to something it shows only under a condition.
+export interface Written {
+  file: string;
+  offset: number;
+  conditions: string[];
+  text: string;
+}
+
+// Components that show their content over the page.
+const LAYERS = /(Dialog|Modal|Drawer|Sheet)(\.(Root|Content|Popup|Panel))?$/;
+// Components that are a label for a field, or for the fields around it.
+const LABELS = /(^|\.)(label|Label|InputLabel|FieldLabel)(\.Root)?$/;
+// Signs, as drawn inside a box that is ticked, name nothing.
+const signs = (parts: Part[]) => !/[\p{L}\p{N}]/u.test(literal(parts) ?? 'a');
+// Fields that are named from outside; a button or a radio says what it is by itself.
+export const LABELLED = new Set<Kind>(['textbox', 'combobox', 'date', 'checkbox']);
+
+// The label a wrapper gives the fields in it: passed to it, or written as one of its parts.
+function wrapperLabel(node: Node, code: string): Part[] | undefined {
+  const el = fromJsx(node, code);
+  const given = ['label', 'labelText', 'fieldLabel', 'legendText', 'legend'].map((name) => el.attrs.get(name)).find(Boolean);
+  if (given) return given;
+  for (const child of node.children) {
+    if (child.type !== 'JSXElement') continue;
+    const inner = fromJsx(child, code);
+    if (LABELS.test(inner.tag) && !inner.attrs.has('for') && inner.text.length) return inner.text;
+  }
+  return undefined;
 }
 
 const WELL_KNOWN: Record<string, Kind> = {
@@ -33,6 +73,22 @@ const WELL_KNOWN: Record<string, Kind> = {
   NavLink: 'link',
   Input: 'textbox',
   TextField: 'textbox',
+  TextInput: 'textbox',
+  PasswordInput: 'textbox',
+  InputPassword: 'textbox',
+  NumberInput: 'textbox',
+  InputNumber: 'textbox',
+  FieldControl: 'textbox',
+  Autocomplete: 'combobox',
+  AutoComplete: 'combobox',
+  ComboBox: 'combobox',
+  ComboboxInput: 'combobox',
+  ListboxButton: 'combobox',
+  DateField: 'date',
+  DateInput: 'date',
+  DatePickerInput: 'date',
+  Radio: 'other',
+  Tab: 'other',
   Textarea: 'textbox',
   TextArea: 'textbox',
   Select: 'combobox',
@@ -71,9 +127,24 @@ const WELL_KNOWN: Record<string, Kind> = {
 // Libraries also export their parts as members: TabsPrimitive.Trigger, Tabs.Trigger.
 const wellKnown = (tag: string): Kind | undefined => {
   const [head, member] = tag.split('.') as [string, string?];
-  const name = [tag.split('.').at(-1)!, `${head.replace(/Primitive$/, '')}${member ?? ''}`].find((n) => Object.hasOwn(WELL_KNOWN, n));
-  return name ? WELL_KNOWN[name] : undefined;
+  // "Switch.Root" is the switch itself.
+  const last = member === 'Root' ? head : tag.split('.').at(-1)!;
+  const name = [last, `${head.replace(/Primitive$/, '')}${member ?? ''}`].find((n) => Object.hasOwn(WELL_KNOWN, n));
+  if (name) return WELL_KNOWN[name];
+  // Menus have entries of many names: OverflowMenuItem, ActionMenuItem.
+  return /^[A-Z]\w*MenuItem$/.test(last) ? 'menuitem' : undefined;
 };
+
+// Routing libraries export names that UI libraries use for controls; only their links are controls.
+const ROUTERS = /^(wouter|react-router(-dom)?|@reach\/router|@tanstack\/react-router|next\/router)$/;
+
+// The list a combobox opens and the choices in it are part of that control, not controls of their own.
+function withoutListParts<T extends { el: Element }>(controls: T[]): T[] {
+  const part = ({ el }: T) => ['listbox', 'option'].includes(literal(el.attrs.get('role')) ?? '');
+  const opener = (control: T) =>
+    !part(control) && (literal(control.el.attrs.get('role')) === 'combobox' || literal(control.el.attrs.get('aria-haspopup')) === 'listbox');
+  return controls.some(opener) ? controls.filter((control) => !part(control)) : controls;
+}
 
 const MARKUP = /<(button|a|input|select|textarea|summary)[\s/>]|<[a-z]+\s[^<>]*\b(role|onclick)=/i;
 const REPEATERS = new Set(['map', 'forEach', 'flatMap']);
@@ -88,13 +159,24 @@ interface Context {
   body: Node;
   label: Part[] | undefined;
   values: Values;
+  wrapper?: Part[] | undefined;
+  layered?: boolean | undefined;
+  hint?: string | undefined;
+  // The group that says which field is its own.
+  linked?: { id: string; label: Part[] };
+  // Inside the list of a wizard's steps.
+  steps?: boolean;
+  choosing?: boolean;
+  ownSelect?: boolean;
 }
 
-export function analyze(modules: Map<string, Module>, roots: string[], components: Record<string, Kind>) {
+export function analyze(modules: Map<string, Module>, roots: string[], components: Record<string, Kind>, written: Written[] = []) {
   const files = new Set(modules.keys());
   const elementFactories = new Map<string, number>();
   const controlFactories = new Map<string, Template>();
   const componentTemplates = new Map<string, Template>();
+  // Local functions that give back JSX with the text they are called with.
+  const helpers = new Map<string, Template[]>();
   const used = new Set<string>();
   const labelMakers = new Set<string>();
   // "file|variable" -> where the variable is passed on, and under which conditions.
@@ -219,6 +301,33 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
     visit(body);
   }
 
+  // An element kept in a variable that is only worked on, never handed to anything, is never on the
+  // page: the usual way to start a download or open a file picker.
+  function neverAttached(body: Node, variable: string, call: Node): boolean {
+    let declared = false;
+    let handed = false;
+    const visit = (node: Node, parent: Node | undefined) => {
+      if (node.type === 'VariableDeclarator' && node.id.name === variable && node.init === call) declared = true;
+      if (node.type === 'Identifier' && node.name === variable) {
+        const workedOn =
+          (parent?.type === 'VariableDeclarator' && parent.id === node) ||
+          (parent?.type === 'AssignmentExpression' && parent.left === node) ||
+          (parent?.type === 'MemberExpression' && (parent.object === node || !parent.computed)) ||
+          (parent?.type === 'Property' && parent.key === node && !parent.computed && !parent.shorthand) ||
+          (parent?.type === 'CallExpression' && parent.arguments[0] === node && calleeName(parent) === 'Object.assign');
+        if (!workedOn) handed = true;
+      }
+      // "element!" and "element as Type" are still the element itself.
+      const wrapper = /^TS(NonNull|As|Satisfies)Expression$/.test(node.type);
+      for (const child of children(node)) visit(child, wrapper ? parent : node);
+    };
+    visit(body, undefined);
+    const exported =
+      body.type === 'Program' &&
+      body.body.some((node: Node) => node.type === 'ExportNamedDeclaration' && node.start <= call.start && node.end >= call.end);
+    return declared && !handed && !exported;
+  }
+
   const isElementVariable = (module: Module, name: string) => {
     let found = false;
     const visit = (node: Node) => {
@@ -315,8 +424,165 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
     return texts.some((parts) => parts?.some((part) => typeof part !== 'string' && params.includes(part.expr))) ? template : undefined;
   }
 
+  // A component that makes a control for each item of a list it is given.
+  interface ListTemplate {
+    prop: string;
+    callback: Node;
+    module: Module;
+    scope: string;
+  }
+  const listTemplates = new Map<string, ListTemplate>();
+
+  function findListTemplate(module: Module, definition: Definition): ListTemplate | undefined {
+    const [props] = definition.params;
+    if (!props) return undefined;
+    // The name of the property behind each variable.
+    const given = new Map<string, string>(
+      props.type === 'ObjectPattern'
+        ? props.properties.flatMap((property: Node) => (property.value?.type === 'Identifier' ? [[property.value.name, property.key.name]] : []))
+        : [],
+    );
+    const makesControls = (node: Node): boolean => (node.type === 'JSXElement' && !!jsxControl(module, node)) || children(node).some(makesControls);
+    let found: ListTemplate | undefined;
+    const visit = (node: Node) => {
+      if (found) return;
+      const callee = node.type === 'CallExpression' && node.callee.type === 'MemberExpression' ? node.callee : undefined;
+      if (callee && REPEATERS.has(callee.property.name)) {
+        const over = callee.object;
+        const prop =
+          over.type === 'Identifier'
+            ? given.get(over.name)
+            : over.type === 'MemberExpression' && over.object.name === props.name
+              ? (over.property.name as string)
+              : undefined;
+        const [callback] = node.arguments;
+        if (prop && isFunction(callback) && makesControls(callback.body)) {
+          found = { prop, callback, module, scope: definition.id };
+          return;
+        }
+      }
+      children(node).forEach(visit);
+    };
+    visit(definition.body);
+    return found;
+  }
+
+  // The texts given as names in an element's attributes, also inside objects and constants: what a
+  // library draws from them is named nowhere else.
+  function namesGiven(module: Module, node: Node, conditions: string[]) {
+    const seen = new Set<Node>();
+    const say = (value: Node) => {
+      // labelNext: () => 'Next month'
+      const given = isFunction(value) && value.body.type !== 'BlockStatement' ? value.body : value;
+      const text = literal(partsOf(given.type === 'JSXExpressionContainer' ? given.expression : given, module.code))?.trim();
+      if (text && /\p{L}/u.test(text)) written.push({ file: module.file, offset: node.start, conditions, text });
+    };
+    const inside = (home: Module, value: Node, depth: number) => {
+      if (!value || depth > 4 || seen.has(value)) return;
+      seen.add(value);
+      if (value.type === 'JSXExpressionContainer') inside(home, value.expression, depth);
+      else if (value.type === 'ObjectExpression') {
+        for (const [name, property] of propertiesOf(value)) {
+          if (!isNameKey(name)) inside(home, property, depth + 1);
+          else if (home === module) say(property);
+          else {
+            const text = literal(partsOf(isFunction(property) ? property.body : property, home.code))?.trim();
+            if (text) written.push({ file: module.file, offset: node.start, conditions, text });
+          }
+        }
+      } else if (value.type === 'ArrayExpression') value.elements.forEach((item: Node | null) => item && inside(home, item, depth + 1));
+      else if (value.type === 'Identifier') {
+        const from = home.imports.get(value.name);
+        const other = from ? moduleAt(home, from.from) : home;
+        const found = other && valueOf(other, from ? from.name : value.name);
+        if (found) inside(other!, found, depth + 1);
+      }
+    };
+    for (const attribute of node.openingElement.attributes) {
+      if (attribute.type !== 'JSXAttribute' || !attribute.value) continue;
+      if (isNameKey(jsxTag(attribute.name))) say(attribute.value);
+      else if (attribute.value.type === 'JSXExpressionContainer') inside(module, attribute.value.expression, 0);
+    }
+  }
+
+  // The controls a component makes from the list it is given here: one for each item written in the
+  // code, or else one that says where they come from.
+  function expandList(template: ListTemplate, node: Node, context: Context) {
+    const attribute = node.openingElement.attributes.find((item: Node) => item.name?.name === template.prop);
+    const expression = attribute?.value?.type === 'JSXExpressionContainer' ? attribute.value.expression : undefined;
+    if (!expression) return;
+    const list = writtenList(context.module, expression, new Set());
+    const item = itemParameter(template.callback);
+    const inside = (values: Values) => {
+      const before = found.length;
+      walk(template.callback.body, {
+        ...context,
+        module: template.module,
+        scope: template.scope,
+        body: template.callback.body,
+        label: undefined,
+        wrapper: undefined,
+        values,
+      });
+      return found.splice(before);
+    };
+    const items = list?.entries.map((entry) => inside(itemValues([entry], item, list.module.code))) ?? [];
+    // Where the list is written is what tells the items of two uses apart.
+    const at = (control: Found, index: number) => ({ ...control, repeated: false, expanded: true, offset: control.offset + index / 1000 });
+    if (items.some((controls) => controls.length)) {
+      items.forEach((controls, index) => found.push(...controls.map((control) => at(control, index))));
+    } else {
+      const [first] = inside(new Map());
+      if (!first) return;
+      const label = [{ expr: `each of ${source(context.module.code, expression)}` }];
+      found.push(at({ ...first, el: { ...first.el, attrs: new Map(), text: [] }, label, wrapper: undefined }, 0));
+    }
+    usedLists.add(template);
+  }
+  const usedLists = new Set<ListTemplate>();
+
+  // "okText", or the same inside an object, as in footer={{ nextButtonText: 'Save' }}.
+  function buttonTexts(node: Node, code: string): string[] {
+    const given: [string, Node][] = node.openingElement.attributes.flatMap((attribute: Node) => {
+      if (attribute.type !== 'JSXAttribute' || !attribute.value) return [];
+      const value = attribute.value.type === 'JSXExpressionContainer' ? attribute.value.expression : attribute.value;
+      return value.type === 'ObjectExpression' ? propertiesOf(value) : [[jsxTag(attribute.name), value] as [string, Node]];
+    });
+    return given.flatMap(([name, value]) => {
+      const text = isButtonTextProp(name) ? literal(partsOf(value, code))?.trim() : undefined;
+      return text ? [text] : [];
+    });
+  }
+
+  // The label of a wrapper, for a field inside a component that has no name of its own.
+  function wrapped(kind: Kind, el: Element, label: Part[] | undefined, wrapper: Part[] | undefined): Part[] | undefined {
+    if (!wrapper) return label;
+    // A label goes before a placeholder.
+    const bare = { ...el, attrs: new Map(el.attrs), text: signs(el.text) ? [] : el.text };
+    bare.attrs.delete('placeholder');
+    const own = nameOf(kind, bare, label);
+    const ticked = kind === 'other' && signs(el.text) && el.text.length > 0;
+    return own.name === null && own.nameExpression === undefined && (LABELLED.has(kind) || ticked) ? wrapper : label;
+  }
+
+  // Whether there is a field or a button among what an element wraps.
+  function wraps(module: Module, node: Node): boolean {
+    return node.children?.some((child: Node) => {
+      if (child.type !== 'JSXElement') return child.type === 'JSXFragment' && wraps(module, child);
+      const inner = jsxControl(module, child);
+      return (!!inner && inner.kind !== 'menuitem' && inner.kind !== 'other') || wraps(module, child);
+    });
+  }
+
+  // A select shows what is chosen with a part of its own: what holds that part is the combobox.
+  const showsChoice = (node: Node): boolean =>
+    node.children?.some(
+      (child: Node) =>
+        child.type === 'JSXElement' && (/(^|\.)(SelectValue|Select\.Value|Value)$/.test(jsxTag(child.openingElement.name)) || showsChoice(child)),
+    );
+
   // The control a JSX element stands for, whether it is native or a component.
-  function jsxControl(module: Module, node: Node): { kind: Kind; el: Element; label?: Part[] | undefined; template?: string } | undefined {
+  function jsxControl(module: Module, node: Node): { kind: Kind; el: Element; label?: Part[] | undefined; template?: string; choice?: boolean } | undefined {
     const el = fromJsx(node, module.code);
     if (/^[a-z][^.]*$/.test(el.tag)) {
       const kind = components[el.tag] ?? nativeKind(el);
@@ -328,6 +594,8 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
       if (inside.some((child) => jsxControl(module, child))) return undefined;
     }
     const short = el.tag.split('.').at(-1)!;
+    const listed = components[el.tag] ?? components[short];
+    if (!listed && /(Button|Trigger)$/.test(el.tag) && showsChoice(node)) return { kind: 'combobox', el, choice: true };
     const definition = lookup(module, el.tag);
     const template = definition && componentTemplates.get(definition.id);
     if (template) {
@@ -335,15 +603,22 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
       const merged = template.el.spread ? new Map([...filled.el.attrs, ...el.attrs]) : filled.el.attrs;
       const text = template.el.spread && filled.el.text.length === 0 ? el.text : filled.el.text;
       // Props such as "label" name the control even when the component renders them elsewhere.
-      for (const name of ['aria-label', 'label', 'title', 'placeholder']) {
+      for (const name of ['aria-label', 'label', 'title', 'text', 'placeholder', 'data-guide', ...[...el.attrs.keys()].filter(isLabelProp)]) {
         const value = el.attrs.get(name);
         if (value && !merged.has(name)) merged.set(name, value);
       }
       const result = { ...filled.el, attrs: merged, text, clickable: el.clickable || filled.el.clickable };
       return { kind: components[short] ?? template.kind, el: result, label: filled.label, template: definition.id };
     }
-    const known = components[el.tag] ?? components[short] ?? wellKnown(el.tag);
-    if (known) return { kind: known, el };
+    const from = module.imports.get(el.tag.split('.')[0]!)?.from;
+    if (listed) return { kind: listed, el };
+    // Libraries have many names for a select: FormSelect, NativeSelect, Form.Select.
+    const known = from && ROUTERS.test(from) && !/Link$/.test(short) ? undefined : (wellKnown(el.tag) ?? (from && /Select$/.test(short) ? 'combobox' : undefined));
+    // A component named like a control that holds fields or buttons is what goes around them.
+    if (known) return wraps(module, node) ? undefined : { kind: known, el, label: wrapped(known, el, undefined, wrapperLabel(node, module.code)) };
+    // A component of a library that says what to type in it, and takes what was typed, is a field.
+    const typed = ['value', 'defaultValue', 'onChange', 'onValueChange', 'onChangeText'].some((name) => el.attrs.has(name));
+    if (from && !definition && typed && el.attrs.has('placeholder') && !/Value$/.test(short) && !wraps(module, node)) return { kind: 'textbox', el };
     // A component that shows its own controls answers for its handler; any other one is the control.
     return el.clickable && !(definition && showsControls(definition)) ? { kind: 'button', el } : undefined;
   }
@@ -364,7 +639,44 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
     if (!/^[A-Z]/.test(definition.name)) return undefined;
     const controls: { node: Node; kind: Kind; el: Element; label: Part[] | undefined }[] = [];
     const labels = new Map<string, Part[]>();
-    const visit = (node: Node, label: Part[] | undefined) => {
+    // Text with an id, which a control may say it is labelled by.
+    const texts = new Map<string, Part[]>();
+    const visit = (node: Node, label: Part[] | undefined, wrapper?: Part[]) => {
+      if (node.type === 'JSXElement') {
+        const el = fromJsx(node, module.code);
+        const own = el.attrs.get('id');
+        if (own) texts.set(JSON.stringify(own), el.text);
+        if (el.tag === 'label' || el.tag === 'Label') {
+          label = el.text;
+          const target = el.attrs.get('for');
+          if (target) labels.set(JSON.stringify(target), el.text);
+        }
+        const control = jsxControl(module, node);
+        if (control) {
+          controls.push({ node, kind: control.kind, el: control.el, label: wrapped(control.kind, control.el, control.label ?? label, wrapper) });
+        } else wrapper = wrapperLabel(node, module.code) ?? wrapper;
+      }
+      for (const child of children(node)) visit(child, label, wrapper);
+    };
+    visit(definition.body, undefined);
+    const own = withoutListParts(controls);
+    if (own.length !== 1) return undefined;
+    const { node, kind, el, label } = own[0]!;
+    const id = el.attrs.get('id');
+    const named = el.attrs.get('aria-labelledby');
+    const said = (named && texts.get(JSON.stringify(named))) ?? label ?? (id && labels.get(JSON.stringify(id)));
+    const template = { kind, el, label: said, site: `${module.file}:${node.start}` };
+    return forwardsProps(definition, template) ? template : undefined;
+  }
+
+  function findHelper(module: Module, definition: Definition): Template[] | undefined {
+    if (/^[A-Z]/.test(definition.name) || !returned(definition).some((value) => /^(JSX|Parenthesized)/.test(value.type))) return undefined;
+    const params = definition.params.flatMap((param) => (param.type === 'Identifier' ? [param.name as string] : []));
+    const usesParams = (parts: Part[] | undefined) => !!parts?.some((part) => typeof part !== 'string' && params.includes(part.expr));
+    const controls: Template[] = [];
+    // A label may sit next to its field and point at it, instead of around it.
+    const labels = new Map<string, Part[]>();
+    const visit = (node: Node, label: Part[] | undefined, wrapper: Part[] | undefined) => {
       if (node.type === 'JSXElement') {
         const el = fromJsx(node, module.code);
         if (el.tag === 'label' || el.tag === 'Label') {
@@ -373,16 +685,21 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
           if (target) labels.set(JSON.stringify(target), el.text);
         }
         const control = jsxControl(module, node);
-        if (control) controls.push({ node, kind: control.kind, el: control.el, label: control.label ?? label });
+        if (control) {
+          const named = wrapped(control.kind, control.el, control.label ?? label, wrapper);
+          controls.push({ kind: control.kind, el: control.el, label: named, site: `${module.file}:${node.start}` });
+        } else wrapper = wrapperLabel(node, module.code) ?? wrapper;
       }
-      for (const child of children(node)) visit(child, label);
+      for (const child of children(node)) visit(child, label, wrapper);
     };
-    visit(definition.body, undefined);
-    if (controls.length !== 1) return undefined;
-    const { node, kind, el, label } = controls[0]!;
-    const id = el.attrs.get('id');
-    const template = { kind, el, label: label ?? (id && labels.get(JSON.stringify(id))), site: `${module.file}:${node.start}` };
-    return forwardsProps(definition, template) ? template : undefined;
+    visit(definition.body, undefined, undefined);
+    const named = controls.flatMap((control) => {
+      const id = control.el.attrs.get('id');
+      const label = control.label ?? (id && labels.get(JSON.stringify(id)));
+      const texts = [label, control.el.text, ...['aria-label', 'title', 'text', 'placeholder', 'value'].map((name) => control.el.attrs.get(name))];
+      return texts.some(usesParams) ? [{ ...control, label }] : [];
+    });
+    return named.length ? named : undefined;
   }
 
   // Factories and components may build on each other, so look until nothing new turns up.
@@ -391,15 +708,17 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
     for (const module of modules.values()) {
       for (const definition of module.definitions.values()) {
         const { id } = definition;
-        if (elementFactories.has(id) || controlFactories.has(id) || componentTemplates.has(id)) continue;
+        if (elementFactories.has(id) || controlFactories.has(id) || componentTemplates.has(id) || helpers.has(id)) continue;
         const index = findElementFactory(module, definition);
         if (index !== undefined) elementFactories.set(id, index);
         else {
           if (makesLabel(module, definition)) labelMakers.add(id);
           const factory = findControlFactory(module, definition) ?? findFunctionTemplate(module, definition);
           const component = factory ? undefined : findComponentTemplate(module, definition);
+          const helper = factory || component ? undefined : findHelper(module, definition);
           if (factory) controlFactories.set(id, factory);
           else if (component) componentTemplates.set(id, component);
+          else if (helper) helpers.set(id, helper);
           else continue;
         }
         changed = true;
@@ -407,9 +726,107 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
     }
   }
 
+  for (const module of modules.values()) {
+    for (const definition of module.definitions.values()) {
+      const template = findListTemplate(module, definition);
+      if (template) listTemplates.set(definition.id, template);
+    }
+  }
+
+  // The entries written out in a list given to a component as data, each with when it is there.
+  interface Entry {
+    object: Node;
+    conditions: string[];
+    // Where it is written; entries made by a function are where their literal is.
+    offset: number;
+    // What the parameters stand for, in an object made by a function from a literal.
+    given: Map<string, Node>;
+  }
+  function entriesGiven(module: Module, node: Node | null | undefined, conditions: string[], depth = 0): Entry[] {
+    if (!node || depth > 5) return [];
+    const next = (child: Node, extra?: string) => entriesGiven(module, child, extra ? [...conditions, extra] : conditions, depth + 1);
+    const text = (part: Node) => source(module.code, part);
+    switch (node.type) {
+      case 'ObjectExpression':
+        return [{ object: node, conditions, offset: node.start, given: new Map() }];
+      case 'ArrayExpression':
+        return node.elements.flatMap((item: Node | null) => (item ? next(item.type === 'SpreadElement' ? item.argument : item) : []));
+      case 'ConditionalExpression':
+        return [...next(node.consequent, text(node.test)), ...next(node.alternate, `!(${text(node.test)})`)];
+      case 'LogicalExpression':
+        return node.operator === '&&' ? next(node.right, text(node.left)) : [...next(node.left), ...next(node.right)];
+      case 'Identifier': {
+        const value = valueOf(module, node.name);
+        return value ? next(value) : [];
+      }
+      case 'TSAsExpression':
+      case 'TSSatisfiesExpression':
+      case 'ParenthesizedExpression':
+        return next(node.expression);
+    }
+    if (node.type !== 'CallExpression' || node.callee.type !== 'MemberExpression') return [];
+    const method = node.callee.property.name;
+    if (method === 'filter') return next(node.callee.object);
+    const [callback] = node.arguments;
+    if (method !== 'map' || !isFunction(callback)) return [];
+    let list: Node | undefined = node.callee.object;
+    if (list?.type === 'Identifier') list = valueOf(module, list.name);
+    while (list?.type === 'TSAsExpression') list = list.expression;
+    if (list?.type !== 'ArrayExpression') return [];
+    return list.elements.flatMap((item: Node | null): Entry[] => {
+      if (item?.type !== 'Literal') return [];
+      let given = bound(callback!.params, [item]);
+      let body: Node = callback!.body;
+      // Through a local helper, as in names.map((name) => option(name)).
+      const name = body.type === 'CallExpression' ? calleeName(body) : undefined;
+      const helper = name ? lookup(module, name) : undefined;
+      if (helper) {
+        given = bound(helper.params, body.arguments.map((arg: Node) => (arg.type === 'Identifier' ? (given.get(arg.name) ?? arg) : arg)));
+        body = helper.body;
+      }
+      if (body.type === 'BlockStatement') body = body.body.find((line: Node) => line.type === 'ReturnStatement')?.argument ?? body;
+      while (body.type === 'ParenthesizedExpression') body = body.expression;
+      return body.type === 'ObjectExpression' ? [{ object: body, conditions, offset: item.start, given }] : [];
+    });
+  }
+  const bound = (params: Node[], args: Node[]) =>
+    new Map<string, Node>(params.flatMap((param, at) => (param.type === 'Identifier' && args[at] ? [[param.name as string, args[at]!] as const] : [])));
+
+  // Components that offer the entries they are given in a menu.
+  const OFFERS = /(Menu|Actions?|Dropdown|Button|Overflow|Popover|Toolbar)/;
+
+  function menuEntries(module: Module, node: Node, tag: string, add: (kind: Kind, el: Element, offset: number, conditions: string[]) => void) {
+    for (const attribute of node.openingElement.attributes) {
+      const prop = attribute.name?.name;
+      if (!/^(items|actions|menuItems)$/.test(prop) || attribute.value?.type !== 'JSXExpressionContainer') continue;
+      if (prop === 'items' && !OFFERS.test(tag)) continue;
+      const entries = entriesGiven(module, attribute.value.expression, []);
+      entries.forEach(({ object, conditions, given, offset }) => {
+        const properties = new Map(propertiesOf(object));
+        const written = ['text', 'label', 'title'].map((key) => properties.get(key)).find(Boolean);
+        const value = written?.type === 'Identifier' ? (given.get(written.name) ?? written) : written;
+        const name = value && literal(partsOf(value, module.code))?.trim();
+        if (!name) return;
+        const kind = properties.has('href') ? 'link' : 'menuitem';
+        add(kind, { ...element(kind === 'link' ? 'a' : 'menuitem'), text: [name] }, offset, conditions);
+      });
+    }
+  }
+
   const found: Found[] = [];
   const labels = new Map<string, Part[]>();
   const labelKey = (scope: string, id: Part[]) => `${scope}|${JSON.stringify(id)}`;
+
+  const definitionsByNode = new WeakMap<Module, Map<Node, Definition>>();
+  const definitionAt = (module: Module, node: Node) => {
+    let known = definitionsByNode.get(module);
+    if (!known) {
+      known = new Map();
+      for (const item of module.definitions.values()) if (!known.has(item.node)) known.set(item.node, item);
+      definitionsByNode.set(module, known);
+    }
+    return known.get(node);
+  };
 
   function walk(node: Node, context: Context) {
     const { module } = context;
@@ -437,27 +854,73 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
         repeated,
         scope,
         variable,
+        layered: context.layered,
+        wrapper: context.wrapper && withOptions(context.wrapper, values),
+        hint: context.hint,
       });
     };
 
     if (node.type === 'JSXElement') {
+      if (context.conditions.length) namesGiven(module, node, context.conditions);
       const control = jsxControl(module, node);
       const tag = fromJsx(node, module.code);
-      if (tag.tag === 'label' || tag.tag === 'Label') {
+      const defined = lookup(module, tag.tag);
+      const listed = defined && listTemplates.get(defined.id);
+      if (listed) expandList(listed, node, context);
+      else if (/^[A-Z]/.test(tag.tag)) menuEntries(module, node, tag.tag, (kind, el, offset, extra) => add(kind, el, undefined, offset, extra));
+      if (LABELS.test(tag.tag)) {
         const target = tag.attrs.get('for');
         if (target) labels.set(labelKey(context.scope, target), tag.text);
         context = { ...context, label: tag.text };
       }
-      if (control) {
+      // As in <FormControlLabel control={<Radio />} label="Pickup" />.
+      const given = node.openingElement.attributes.some((attribute: Node) => attribute.name?.name === 'control') ? tag.attrs.get('label') : undefined;
+      if (given) context = { ...context, label: given };
+      if (control && !(context.choosing && control.kind === 'menuitem') && !(context.ownSelect && 'choice' in control)) {
         if (control.template) used.add(control.template);
         add(control.kind, control.el, control.label);
       }
+      if (LAYERS.test(tag.tag) || literal(tag.attrs.get('role'))?.endsWith('dialog')) context = { ...context, layered: true };
+      // What opens a layer is outside it.
+      if (/Trigger$/.test(tag.tag)) context = { ...context, layered: false };
+      // The items of a select are its choices, not menu entries.
+      if (wellKnown(tag.tag) === 'combobox') context = { ...context, choosing: true };
+      // What names a wrapper names the fields in it, not the buttons; a control keeps its own.
+      if (!control) context = { ...context, wrapper: wrapperLabel(node, module.code) ?? context.wrapper };
+      const library = /^[A-Z]/.test(tag.tag) && !defined && module.imports.has(tag.tag.split('.')[0]!);
+      // A group may be linked to its field, instead of the field having a label of its own.
+      const link = tag.attrs.get('fieldId') ?? tag.attrs.get('controlId') ?? tag.attrs.get('for');
+      const group = link && !control ? wrapperLabel(node, module.code) : undefined;
+      if (link && group) {
+        labels.set(labelKey(context.scope, link), group);
+        context = { ...context, linked: { id: JSON.stringify(link), label: group } };
+      }
+      // A field that is not recognised is still one when a group says it is its field.
+      const id = tag.attrs.get('id');
+      if (library && !control && id && context.linked?.id === JSON.stringify(id)) add('textbox', tag, context.linked.label);
+      // A library's component may draw a button from a text it is given.
+      if (library) {
+        for (const value of buttonTexts(node, module.code)) {
+          add('button', { ...element('button'), text: [value] }, undefined);
+          found.at(-1)!.restates = true;
+        }
+      }
+      // A form library's wrapper says which field this is.
+      const field = tag.tag === 'Controller' || tag.tag === 'Field' ? literal(tag.attrs.get('name')) : undefined;
+      if (field) context = { ...context, hint: `name="${field}"` };
     } else if (node.type === 'CallExpression') {
       const result = created(module, node, context.body);
       const name = calleeName(node);
       const definition = name ? lookup(module, name) : undefined;
       if (result?.el.tag === 'label' || (definition && labelMakers.has(definition.id))) labelArguments(module, node);
-      if (result) {
+      const helper = definition && helpers.get(definition.id);
+      if (helper) {
+        used.add(definition.id);
+        for (const template of helper) {
+          const filled = instantiate(template, functionLookup(definition, node.arguments, module.code));
+          add(template.kind, filled.el, filled.label);
+        }
+      } else if (result) {
         const kind = nativeKind(result.el);
         if (result.site) used.add(result.site);
         const target = result.el.attrs.get('for');
@@ -466,7 +929,7 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
           const text = firstText(node.arguments.slice(1), module.code);
           context = { ...context, label: text ?? result.el.text };
         }
-        if (kind) {
+        if (kind && !(result.variable && neverAttached(context.body, result.variable, node))) {
           if (result.site && !literal(result.el.text)?.trim() && result.el.text.length === 0) {
             result.el.text = firstText(node.arguments, module.code) ?? [];
           }
@@ -498,8 +961,10 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
       }
     }
 
-    const definition = [...module.definitions.values()].find((item) => item.node === node);
+    const definition = definitionAt(module, node);
     if (definition) context = { ...context, scope: definition.id };
+    // A select of the app's own is counted where it is used.
+    if (definition && wellKnown(definition.name) === 'combobox') context = { ...context, choosing: true, ownSelect: true };
     if (isFunction(node)) context = { ...context, body: node.body };
 
     const under = (child: Node | null | undefined, condition?: string, repeated = false, values?: Values) => {
@@ -530,6 +995,14 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
       const [callback] = node.arguments;
       const values = valuesFor(module, node.callee.object, itemParameter(callback));
       for (const arg of node.arguments) under(arg, undefined, true, values);
+    } else if ((node.type === 'JSXAttribute' && node.name.name === 'steps') || (node.type === 'VariableDeclarator' && node.id.name === 'steps')) {
+      for (const child of children(node)) walk(child, { ...context, steps: true });
+    } else if (context.steps && node.type === 'ObjectExpression') {
+      // A control of a wizard's step is found by going to the step.
+      const properties = new Map(propertiesOf(node));
+      const title = properties.get('title');
+      const named = title && literal(partsOf(title, module.code));
+      for (const child of children(node)) under(child, named && properties.has('content') ? `in the step "${named}"` : undefined);
     } else if (node.type === 'ForOfStatement') {
       const item = node.left.declarations?.[0]?.id;
       under(node.right);
@@ -595,14 +1068,28 @@ export function analyze(modules: Map<string, Module>, roots: string[], component
   }
 
   // A control inside a template that is in use is listed where it is used instead.
-  const templateSites = new Set(
-    [...controlFactories, ...componentTemplates].filter(([id]) => used.has(id)).map(([, template]) => template.site),
-  );
-  return found
-    .filter((item) => !templateSites.has(`${item.file}:${item.offset}`))
+  const templates = [...controlFactories, ...componentTemplates, ...[...helpers].flatMap(([id, list]) => list.map((one) => [id, one] as const))];
+  const templateSites = new Set(templates.filter(([id]) => used.has(id)).map(([, template]) => template.site));
+  // What a used list template makes is listed where it is used instead.
+  const insideUsedList = (item: Found) =>
+    [...usedLists].some(({ module, callback }) => item.file === module.file && item.offset >= callback.start && item.offset < callback.end);
+  const scopes = Map.groupBy(found, (item) => item.scope);
+  const listed = [...scopes.values()]
+    .flatMap(withoutListParts)
+    .filter((item) => !templateSites.has(`${item.file}:${item.offset}`) && (item.expanded || !insideUsedList(item)))
     .map((item) => {
       const id = item.el.attrs.get('id');
       const label = item.label ?? (id && labels.get(labelKey(item.scope, id))) ?? variableLabels.get(`${item.file}|${item.variable}`);
       return { ...item, label, conditions: [...item.conditions, ...addedUnder(item)] };
     });
+  // A button text that only restates a control already listed in the file is not another one.
+  const said = new Set<string>();
+  const key = (item: Found) => `${item.file}|${nameOf(item.kind, item.el, item.label ?? item.wrapper).name?.toLowerCase()}`;
+  for (const item of listed) if (!item.restates) said.add(key(item));
+  return listed.filter((item) => {
+    if (!item.restates) return true;
+    if (said.has(key(item))) return false;
+    said.add(key(item));
+    return true;
+  });
 }

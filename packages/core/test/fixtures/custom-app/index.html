@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+    <style>
+      .hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+      label input[type='radio'] + span, label input[type='checkbox'] + span { padding: 4px; }
+      .faded { opacity: 0; }
+      .closing { pointer-events: none; }
+      [role='spinbutton'] { display: inline-block; min-width: 2em; }
+      .list { width: 0; height: 0; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <h1>Orders</h1>
+    <button type="button" id="sort">Name ↑</button>
+    <span class="faded"><button type="button">Only on hover</button></span>
+    <button type="button" class="closing">Leaving</button>
+    <button type="button" id="open">New order</button>
+    <div id="place"></div>
+    <script src="./app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Lockers</title></head>
+  <body>
+    <main></main>
+    <script>
+      // Who is signed in is kept only for the tab, so nothing of it is in the cookies or in local storage.
+      const main = document.querySelector('main');
+      const go = (path) => { history.pushState({}, '', path); draw(); };
+      function draw() {
+        const user = sessionStorage.getItem('user');
+        if (!user && location.pathname !== '/sign-in') return go('/sign-in');
+        if (user && location.pathname === '/sign-in') return go('/');
+        if (!user) {
+          main.innerHTML = '<h1>Sign in</h1><button>Forgot my code</button>';
+          return;
+        }
+        main.innerHTML = `<h1>Lockers</h1>${user === 'admin' ? '<button id="free">Free locker 7</button>' : ''}<button id="out">Sign out</button><p id="state">Locker 7: ${sessionStorage.getItem('freed') ?? 'taken'}</p>`;
+        main.querySelector('#free')?.addEventListener('click', () => { sessionStorage.setItem('freed', 'free'); draw(); });
+        main.querySelector('#out').addEventListener('click', () => { sessionStorage.removeItem('user'); draw(); });
+      }
+      addEventListener('popstate', draw);
+      draw();
+    </script>
+  </body>
+</html>

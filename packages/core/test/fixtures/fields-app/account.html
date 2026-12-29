@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Who is signed in, in the header</title></head>
+  <body>
+    <header><button type="button" id="user"></button></header>
+    <main><h1>Home</h1></main>
+    <script>
+      const who = new URLSearchParams(location.search).get('as') === 'boss' ? 'Gloria Diaz' : 'Julian Mesa';
+      user.textContent = who;
+      user.onclick = () => {
+        if (!document.querySelector('[role=menu]')) document.body.insertAdjacentHTML('beforeend', '<ul role="menu"><li role="menuitem">Leave</li></ul>');
+      };
+    </script>
+  </body>
+</html>
