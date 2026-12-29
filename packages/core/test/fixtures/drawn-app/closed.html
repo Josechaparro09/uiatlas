@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A closed dropdown that is the list itself</title>
+    <style>
+      .menu { display: none; }
+      .open .menu { display: block; }
+      [role='listbox'] { width: 200px; border: 1px solid #000; }
+    </style>
+  </head>
+  <body>
+    <form onsubmit="return false">
+      <div id="drop" role="listbox" aria-expanded="false" tabindex="0">
+        <div role="alert">Select doctor</div>
+        <div class="menu"><div role="option"><span>Vega</span></div><div role="option"><span>Soto</span></div></div>
+      </div>
+      <button type="button" id="next" disabled>Next</button>
+    </form>
+    <script>
+      const open = (on) => {
+        drop.classList.toggle('open', on);
+        drop.setAttribute('aria-expanded', on);
+      };
+      drop.onclick = (event) => {
+        const option = event.target.closest('[role=option]');
+        if (option) {
+          drop.querySelector('[role=alert]').textContent = option.textContent;
+          next.disabled = false;
+        }
+        open(!option && !drop.classList.contains('open'));
+      };
+      next.onclick = () => document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>');
+    </script>
+  </body>
+</html>

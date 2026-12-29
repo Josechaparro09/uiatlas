@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Rows with a menu drawn inside them</title>
+    <style>
+      .dropdown { display: inline-block; position: relative; }
+      .menu { position: absolute; background: #fff; border: 1px solid #000; display: none; z-index: 1; min-width: 120px; }
+      .menu.open { display: block; }
+      .menu button { display: block; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <button type="button" id="approve">To approve</button>
+      <table>
+        <thead><tr><th>Name</th><th>Tools</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </main>
+    <script>
+      const draw = (approving) => {
+        document.querySelector('tbody').innerHTML = ['Quinn Baker', 'Rosa Lima', 'Sam Turner']
+          .map(
+            (name) => `<tr><td>${name}</td><td><div>${approving ? `<button type="button">Approve ${name}</button>` : ''}<div class="dropdown">
+              <button type="button" class="toggle" aria-label="Actions">&#8942;</button>
+              <div class="menu"><button type="button">Edit</button><button type="button">Archive</button></div></div></div></td></tr>`,
+          )
+          .join('');
+        for (const toggle of document.querySelectorAll('.toggle')) toggle.onclick = () => toggle.nextElementSibling.classList.toggle('open');
+      };
+      approve.onclick = () => draw(true);
+      draw(false);
+    </script>
+  </body>
+</html>

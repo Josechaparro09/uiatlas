@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Classes</title>
+    <style>
+      [role='combobox'] { position: relative; width: 240px; height: 32px; border: 1px solid; }
+      .trigger { cursor: pointer; width: 100%; height: 100%; }
+      .clear { cursor: pointer; position: absolute; right: 0; top: 0; }
+      .unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; }
+      .field { position: relative; width: 240px; }
+      .touch { cursor: pointer; position: absolute; inset: -6px 0; }
+      svg { width: 12px; height: 12px; }
+    </style>
+  </head>
+  <body>
+    <main></main>
+    <div id="announcer" class="unseen" aria-live="polite"></div>
+    <div id="snack"></div>
+    <section aria-label="Notifications" aria-live="polite"><ol id="toasts"></ol></section>
+    <div role="log" aria-live="polite" id="log"></div>
+    <script>
+      const icon = '<svg viewBox="0 0 2 2"><path d="M0 0h2v2z" /></svg>';
+      // A dropdown as component libraries draw it: what is pressed is a box inside the one with the role.
+      const dropdown = (name, value, more = '') =>
+        `<div role="combobox" tabindex="0" aria-haspopup="listbox" aria-expanded="false" aria-label="${name}"><div class="trigger"><span>${value}</span>${icon}</div>${more}</div>`;
+      const person = (code, name) => `<div class="person"><a href="/people/${code}">${name}</a> <button type="button" aria-label="Remove ${name}">Remove</button></div>`;
+      const classes = { 1: [['M101', 'Ada Fernsby'], ['M102', 'Bram Kestrel'], ['M103', 'Cleo Marsh']], 2: [['M104', 'Dora Finch']] };
+      const pages = {
+        '/': () => `<h1>Classes</h1>${dropdown('Branch', 'North')}${dropdown('Day', '')}<div class="field">${dropdown('Rows', '10')}<div class="touch"></div></div>
+          <button type="button" id="download">${icon}</button>
+          <button type="button" id="save">Save</button> <button type="button" id="archive">Archive</button> <button type="button" id="note">Note</button>`,
+        '/plans': () => `<h1>Plans</h1>${dropdown('Plan', 'Gold', `<span class="clear">${icon}</span>`)}`,
+      };
+      const main = document.querySelector('main');
+      const id = location.pathname.match(/^\/class\/(\d)$/)?.[1];
+      main.innerHTML = id ? `<h1>Class</h1><section>${classes[id].map((each) => person(...each)).join('')}</section>` : pages[location.pathname]();
+      const on = (name, run) => document.getElementById(name)?.addEventListener('click', run);
+      // First where nothing is read out, and then moved into the part that is.
+      on('save', () => {
+        document.getElementById('snack').innerHTML = '<div><div aria-hidden="true"><span>Class saved</span></div><div aria-live="assertive"></div></div>';
+        const [still, live] = document.getElementById('snack').firstElementChild.children;
+        setTimeout(() => live.append(...still.childNodes), 150);
+        document.getElementById('announcer').textContent = 'Saving is over';
+      });
+      on('archive', () => {
+        const toast = document.createElement('li');
+        toast.innerHTML = '<div><div>Class archived</div><div>It leaves the list</div></div><button type="button">Undo</button>';
+        document.getElementById('toasts').append(toast);
+        setTimeout(() => toast.remove(), 300);
+      });
+      on('note', () => (document.getElementById('log').innerHTML = '<p>Note taken</p>'));
+    </script>
+  </body>
+</html>

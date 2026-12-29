@@ -1,0 +1,62 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Results</title>
+<body>
+  <main>
+    <h1>Results</h1>
+    <div role="tablist">
+      <button role="tab" aria-selected="true">Pending</button>
+      <button role="tab" aria-selected="false">To check</button>
+    </div>
+    <table>
+      <thead><tr><th>Order</th><th>Exam</th><th>Actions</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </main>
+  <dialog aria-labelledby="title">
+    <h2 id="title"></h2>
+    <label>Value <input /></label>
+    <button id="cancel">Cancel</button>
+  </dialog>
+  <script>
+    const body = document.querySelector('tbody');
+    const dialog = document.querySelector('dialog');
+    const rows = {
+      Pending: [['OR-1', 'Glucose'], ['OR-2', 'Creatinine']],
+      'To check': [['OR-3', 'Urine'], ['OR-4', 'Thyroid']],
+    };
+    const open = (title) => {
+      document.getElementById('title').textContent = title;
+      dialog.showModal();
+    };
+    document.getElementById('cancel').onclick = () => dialog.close();
+    const button = (text, label, click) => {
+      const made = document.createElement('button');
+      made.innerHTML = `<span>${text}</span>`;
+      made.setAttribute('aria-label', label);
+      made.onclick = click;
+      return made;
+    };
+    const show = (tab) => {
+      body.textContent = '';
+      for (const [order, exam] of rows[tab]) {
+        const row = body.insertRow();
+        row.insertCell().textContent = order;
+        row.insertCell().textContent = exam;
+        const actions = row.insertCell();
+        if (tab === 'Pending') actions.append(button('Register', `Register result of ${exam} in ${order}`, () => open('Register result')));
+        else {
+          actions.append(button('Validate', `Validate ${exam} of ${order}`, () => open(`Check result`)));
+          actions.append(button('Return', `Return ${exam} of ${order}`, () => open('Return result')));
+        }
+      }
+    };
+    for (const tab of document.querySelectorAll('[role=tab]')) {
+      tab.onclick = () => {
+        for (const other of document.querySelectorAll('[role=tab]')) other.setAttribute('aria-selected', String(other === tab));
+        show(tab.textContent);
+      };
+    }
+    show('Pending');
+  </script>
+</body>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Slider</title>
+    <style>
+      .hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); }
+      .thumb { position: relative; left: 30px; width: 16px; height: 16px; background: #000; border-radius: 8px; }
+      /* A slider squeezed to no width, with its handle drawn by a pseudo-element. */
+      .row { width: 200px; }
+      .narrow, .narrow div { position: relative; width: 0; }
+      .narrow input { position: absolute; width: 0; height: 0; padding: 0; margin: 0; border: 0; }
+      .narrow .grip::before { content: ''; position: absolute; width: 16px; height: 16px; background: #000; }
+    </style>
+  </head>
+  <body>
+    <div role="slider" tabindex="0" aria-valuenow="30" style="width: 40px">30</div>
+    <span id="volume">Volume</span>
+    <div class="track"><div class="thumb"><div class="hidden"><input type="range" aria-labelledby="volume" value="30" /></div></div></div>
+    <div class="row">
+      <span id="balance">Balance</span>
+      <div class="narrow"><div><div class="grip"><input type="range" aria-labelledby="balance" /></div></div></div>
+    </div>
+  </body>
+</html>

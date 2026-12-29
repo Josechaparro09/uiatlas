@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A date shown day first and read month first</title></head>
+  <body>
+    <form>
+      <label for="born">Date of birth</label> <input id="born" placeholder="DD/MM/YYYY" />
+      <p id="said"></p>
+      <button>Register</button>
+    </form>
+    <script>
+      // As a field does that reads what is typed with the browser's own reading of dates.
+      born.onblur = () => {
+        const read = new Date(born.value);
+        born.value = Number.isNaN(read.getTime()) ? '' : [read.getDate(), read.getMonth() + 1, read.getFullYear()].map((n) => String(n).padStart(2, '0')).join('/');
+      };
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        const year = Number(born.value.split('/')[2]);
+        if (year && new Date().getFullYear() - year >= 16) document.body.insertAdjacentHTML('beforeend', '<button>Print card</button>');
+        else said.textContent = 'You must be at least 16 years old';
+      };
+    </script>
+  </body>
+</html>

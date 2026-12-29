@@ -23,9 +23,11 @@ export function partsOf(node: Node | null | undefined, code: string): Part[] {
     case 'JSXExpressionContainer':
       return partsOf(node.expression, code);
     case 'ConditionalExpression': {
-      const options = [node.consequent, node.alternate].map((branch: Node) => {
-        const parts = partsOf(branch, code);
-        return parts.length === 1 && typeof parts[0] === 'string' ? parts[0] : undefined;
+      // Conditions nested in one another still only choose among the texts written there.
+      const options = [node.consequent, node.alternate].flatMap((branch: Node): (string | undefined)[] => {
+        const [only, ...rest] = partsOf(branch, code);
+        if (rest.length) return [undefined];
+        return typeof only === 'string' ? [only] : (only?.options ?? [undefined]);
       });
       if (options.every((option) => option !== undefined)) return [{ expr: source(code, node), options: options as string[] }];
       break;

@@ -1,0 +1,10 @@
+<h1>Orders</h1>
+<button type="button">{{ 'orders.open' | t }}</button>
+<button type="button">Raise {{ person.name }}</button>
+<button type="button">{{ taken < places ? 'Book a place' : 'Join the queue' }}</button>
+<button type="button" [attr.aria-label]="'Remove ' + person.name">Remove</button>
+<button type="button" :aria-label="`Archive ${order.code}`"><i></i></button>
+<input type="text" [placeholder]="hint" />
+<a href="/orders">{{ order.date | date: 'short' }}</a>
+<button type="button">{{ 'Print' }}</button>
+<button type="button">Close</button>

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Labels linked to nothing</title>
+  </head>
+  <body>
+    <form onsubmit="return false">
+      <div><label>Filter services</label><div><input id="filter" /></div></div>
+      <div id="services"><div><input type="checkbox" id="clean" /> <label for="clean">Cleaning</label></div></div>
+      <div><label>Quantity</label><div><input id="qty" type="number" /></div></div>
+      <button type="button" id="next" disabled>Next</button>
+    </form>
+    <script>
+      // Filtering drops what it hides from the choice.
+      filter.oninput = () => {
+        services.firstElementChild.hidden = !'cleaning'.includes(filter.value.toLowerCase());
+        if (services.firstElementChild.hidden) clean.checked = false;
+        ready();
+      };
+      const ready = () => (next.disabled = !(clean.checked && qty.value));
+      clean.onchange = ready;
+      qty.oninput = ready;
+      next.onclick = () => document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>');
+    </script>
+  </body>
+</html>

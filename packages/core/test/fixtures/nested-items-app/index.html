@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Work orders</title>
+    <style>[role=menu] { position: absolute; background: #eee; }</style>
+  </head>
+  <body>
+    <div class="side"><a href="/">All work</a></div>
+    <main></main>
+    <script>
+      const main = document.querySelector('main');
+      const role = new URL(location.href).searchParams.get('role') ?? sessionStorage.getItem('role') ?? 'clerk';
+      sessionStorage.setItem('role', role);
+      const orders = [
+        { id: 1, unit: 'Unit Alder', state: 'Open' },
+        { id: 2, unit: 'Unit Birch', state: 'Open' },
+        { id: 3, unit: 'Unit Cedar', state: 'Quoted' },
+      ];
+      const leases = [
+        { unit: 'Flat Elm', state: 'Ending' },
+        { unit: 'Flat Fir', state: 'Ending' },
+      ];
+      const held = [{ unit: 'Flat Oak', since: 'May', state: 'On hold' }];
+      const tenants = [1, 2, 3].map((id) => ({ id, name: `Tenant ${id}` }));
+      const link = (href, text) => `<a href="${href}">${text}</a>`;
+      const items = { Ending: ['Renew', 'Close lease'], 'On hold': ['Release'] };
+      let menu;
+      const show = (rows, body) => {
+        // A manager is shown the second lease first.
+        const shown = role === 'manager' && rows.length > 1 ? [rows[1], rows[0]] : rows;
+        body.innerHTML = shown
+          .map((row) => `<tr><td>${row.unit}</td>${row.since ? `<td>${row.since}</td>` : ''}<td>${row.state}</td><td><button type="button" aria-haspopup="menu">Actions</button></td></tr>`)
+          .join('');
+        for (const button of body.querySelectorAll('button')) {
+          button.onclick = () => {
+            menu?.remove();
+            const cells = [...button.closest('tr').children].map((cell) => cell.textContent);
+            const [unit, state] = [cells[0], cells.at(-2)];
+            menu = document.createElement('div');
+            menu.setAttribute('role', 'menu');
+            menu.setAttribute('aria-label', `Actions for ${unit}`);
+            menu.innerHTML = items[state].map((item) => `<button type="button" role="menuitem">${item}</button>`).join('');
+            document.body.append(menu);
+          };
+        }
+      };
+      const [, section, id] = location.pathname.split('/');
+      if (section === 'orders' && id) {
+        const order = orders[id - 1];
+        main.innerHTML = `<h1>${order.unit}</h1>${order.state === 'Quoted' ? '<button type="button">Approve quote</button>' : '<button type="button">Print order</button>'}`;
+      } else if (section === 'tenants' && id) {
+        main.innerHTML = `<h1>Tenant</h1><button type="button">Write</button>${id === '3' ? '<button type="button">Return deposit</button>' : ''}`;
+      } else {
+        main.innerHTML = `<h1>Work orders</h1>
+          <table><thead><tr><th>Order</th><th>State</th></tr></thead><tbody>${orders
+            .map((order) => `<tr><td>${link(`/orders/${order.id}`, order.unit)}</td><td>${order.state}</td></tr>`)
+            .join('')}</tbody></table>
+          <ul>${tenants.map((tenant) => `<li class="tenant">${link(`/tenants/${tenant.id}`, tenant.name)} <span>Active</span></li>`).join('')}</ul>
+          <div role="tablist"><button type="button" role="tab">Ending</button><button type="button" role="tab">Held</button></div>
+          <table id="ending"><thead><tr><th>Flat</th><th>State</th><th></th></tr></thead><tbody></tbody></table>
+          <section id="held" hidden><table><thead><tr><th>Flat</th><th>Since</th><th>State</th><th></th></tr></thead><tbody></tbody></table></section>`;
+        const [first, second] = [document.querySelector('#ending'), document.querySelector('#held')];
+        show(leases, first.tBodies[0]);
+        const [ending, holding] = document.querySelectorAll('[role=tab]');
+        const select = (other) => {
+          first.hidden = other;
+          second.hidden = !other;
+          if (other) show(held, second.querySelector('tbody'));
+        };
+        ending.onclick = () => select(false);
+        holding.onclick = () => select(true);
+      }
+    </script>
+  </body>
+</html>

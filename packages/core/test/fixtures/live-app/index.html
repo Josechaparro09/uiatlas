@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A page that remembers</title></head>
+  <body>
+    <button type="button" id="remember">Remember me</button>
+    <button type="button" id="open">Open panel</button>
+    <button type="button" id="write">Write a note</button>
+    <div id="panel" role="dialog" aria-label="Panel" hidden></div>
+    <div id="form" role="dialog" aria-label="Note" hidden>
+      <form>
+        <label>Subject <input name="subject" required /></label>
+        <button type="button" id="cancel">Cancel</button>
+        <button>Keep note</button>
+      </form>
+    </div>
+    <script>
+      // Kept in memory only, and nothing on the page says so.
+      let remembered = false;
+      const by = (id) => document.getElementById(id);
+      by('remember').onclick = () => (remembered = true);
+      by('open').onclick = () => {
+        by('panel').innerHTML = '<button type="button">Plain</button>' + (remembered ? '<button type="button">Only if remembered</button>' : '');
+        by('panel').hidden = false;
+      };
+      by('write').onclick = () => (by('form').hidden = false);
+      by('cancel').onclick = () => (by('form').hidden = true);
+      document.querySelector('form').onsubmit = (event) => {
+        event.preventDefault();
+        by('form').hidden = true;
+        document.body.insertAdjacentHTML('beforeend', '<button type="button">Read the note</button>');
+      };
+      addEventListener('keydown', (event) => event.key === 'Escape' && (by('panel').hidden = by('form').hidden = true));
+    </script>
+  </body>
+</html>

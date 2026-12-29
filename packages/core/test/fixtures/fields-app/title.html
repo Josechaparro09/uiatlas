@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Handlers that do nothing</title></head>
+  <body>
+    <main>
+      <h2>Year end dinner</h2>
+      <div id="card">Open the card</div>
+    </main>
+    <script>
+      function noop() {}
+      document.querySelector('h2').onclick = noop;
+      card.onclick = noop;
+      // What a framework keeps on an element: the handlers it was given.
+      document.querySelector('h2').__props = { onMouseEnter: () => {} };
+      card.__props = { onClick: () => document.body.insertAdjacentHTML('beforeend', '<button>Card opened</button>') };
+      document.addEventListener('click', (event) => event.target === card && card.__props.onClick());
+    </script>
+  </body>
+</html>

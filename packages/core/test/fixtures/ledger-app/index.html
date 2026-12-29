@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Ledger</title></head>
+  <body>
+    <main></main>
+    <p role="status" id="said"></p>
+    <script>
+      const main = document.querySelector('main');
+      const button = (name, guide) => `<button type="button" data-guide="${guide}">${name}</button>`;
+      const post = (path) => fetch(path, { method: 'POST' });
+      const on = (guide, run) => {
+        for (const each of main.querySelectorAll(`[data-guide="${guide}"]`)) each.onclick = () => run(each);
+      };
+
+      async function customers() {
+        const { people } = await (await fetch('/api/state')).json();
+        const rows = people.map((p) => `<tr><td>${p.name}</td><td>${p.code}</td><td>$ ${p.balance}</td></tr>`);
+        main.innerHTML = `<h1>Customers</h1>
+          ${button('Pay', 'bank.pay')} ${button('Pay without entry', 'bank.pay-unlisted')} ${button('Pay from both', 'bank.pay-both')}
+          <table><thead><tr><th>Customer</th><th>Code</th><th>Balance</th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+        for (const [guide, path] of [['bank.pay', '/api/pay'], ['bank.pay-unlisted', '/api/pay?unlisted'], ['bank.pay-both', '/api/pay?both']]) {
+          on(guide, async () => {
+            await post(path);
+            await customers();
+            document.getElementById('said').textContent = 'Payment received';
+          });
+        }
+      }
+
+      async function register() {
+        const { movements, till } = await (await fetch('/api/state')).json();
+        const items = movements.map((m) => `<li><h3>${m.title}</h3><span>Amount: $ ${m.amount}</span> ${button('Details', 'register.details')}<p></p></li>`);
+        const none = movements.some((m) => m.title.startsWith('Payment')) ? '' : '<p>No payments yet</p>';
+        main.innerHTML = `<h1>Register</h1><p>Till: $ ${till}</p>${none}
+          ${button('Movements', 'register.tab-movements')} ${button('Reconcile', 'register.reconcile')}
+          <ul hidden>${items.join('')}</ul>`;
+        on('register.tab-movements', () => (main.querySelector('ul').hidden = false));
+        on('register.reconcile', () => post('/api/reconcile'));
+        on('register.details', (each) => (each.parentElement.querySelector('p').textContent = `Paid by ${movements.find((m) => m.title === each.parentElement.querySelector('h3').textContent).by}`));
+      }
+
+      if (location.pathname === '/register') register();
+      else customers();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A figure changed only by its two buttons</title></head>
+  <body>
+    <form>
+      <label for="who">Team name</label> <input id="who" />
+      <label for="game">Game</label> <select id="game"><option value="">Pick</option><option>Five a side, pitch 3</option></select>
+      <div>
+        <span>Players</span>
+        <div><button type="button" id="less" aria-label="One player fewer">-</button><output id="count">1</output><button type="button" id="more" aria-label="One player more">+</button></div>
+        <span id="range">From 7 to 11</span>
+      </div>
+      <button id="keep" disabled>Keep team</button>
+    </form>
+    <script>
+      let players = 1;
+      const draw = () => {
+        count.textContent = players;
+        keep.disabled = !(who.value && game.value && players >= 7 && players <= 11);
+      };
+      less.onclick = () => { players = Math.max(1, players - 1); draw(); };
+      more.onclick = () => { players += 1; draw(); };
+      who.oninput = draw;
+      game.onchange = () => { range.textContent = `${game.value}: from 7 to 11`; draw(); };
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        document.body.insertAdjacentHTML('beforeend', '<button>Print roster</button>');
+      };
+    </script>
+  </body>
+</html>

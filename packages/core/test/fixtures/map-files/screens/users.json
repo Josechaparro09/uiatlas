@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "id": "users",
+  "path": "/users",
+  "title": "Usuarios",
+  "controls": [
+    { "id": "users.new", "kind": "button", "name": "New user", "roles": ["admin"], "origin": "confirmed", "reach": [{ "goto": "/users" }] },
+    { "id": "users.name", "kind": "textbox", "name": "Name", "roles": ["admin"], "origin": "confirmed", "reach": [{ "goto": "/users" }, { "click": "users.new" }] },
+    { "id": "users.role", "kind": "combobox", "name": "Role", "roles": ["admin"], "origin": "confirmed" },
+    { "id": "users.save", "kind": "button", "name": "Save", "roles": ["admin"], "origin": "confirmed" },
+    { "id": "users.created", "kind": "other", "name": "User created", "roles": ["admin"], "origin": "observed" },
+    { "id": "users.search", "kind": "textbox", "name": "Search users", "roles": ["admin", "viewer"], "origin": "confirmed", "reach": [{ "goto": "/users" }] },
+    { "id": "users.unnamed-1", "kind": "button", "name": null, "description": "Opens the help of the facturación", "roles": ["admin", "viewer"], "origin": "observed" }
+  ]
+}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Find a customer</title></head>
+  <body>
+    <h1>Find a customer</h1>
+    <label for="find">Customer</label>
+    <input id="find" role="combobox" aria-expanded="false" aria-controls="found" autocomplete="off" />
+    <ul id="found" role="listbox" hidden></ul>
+    <p id="chosen"></p>
+    <script>
+      const [find, found] = [document.getElementById('find'), document.getElementById('found')];
+      let timer;
+      // Asks once the typing has stopped for a while, and the answer takes its time.
+      find.addEventListener('input', () => {
+        clearTimeout(timer);
+        found.hidden = true;
+        if (find.value.length < 2) return;
+        timer = setTimeout(async () => {
+          const names = await (await fetch(`/api/find?q=${encodeURIComponent(find.value)}`)).json();
+          found.innerHTML = names.map((name) => `<li role="option">${name}</li>`).join('');
+          found.hidden = false;
+          for (const option of found.children) option.onclick = () => ((found.hidden = true), (document.getElementById('chosen').textContent = `Chosen: ${option.textContent}`));
+        }, 700);
+      });
+    </script>
+  </body>
+</html>

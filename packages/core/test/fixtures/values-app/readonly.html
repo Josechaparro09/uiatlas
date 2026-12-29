@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A list that nothing can be typed into, with nothing to offer yet</title></head>
+  <body>
+    <form onsubmit="return false">
+      <label for="car">Vehicle</label> <input id="car" role="combobox" readonly aria-expanded="false" />
+      <label for="name">Name</label> <input id="name" />
+      <button type="button" onclick="document.body.insertAdjacentHTML('beforeend', '<button>Print slip</button>')">Save</button>
+    </form>
+  </body>
+</html>

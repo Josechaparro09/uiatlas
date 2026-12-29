@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Team</title></head>
+  <body>
+    <h1>Team</h1>
+    <button type="button" data-guide="users.new">New user</button>
+    <button type="button" disabled>Export</button>
+    <button type="button" id="refresh">Refresh</button>
+    <button type="button" id="hidden" hidden>Archive</button>
+    <ul>
+      <li>Ana <button type="button" data-guide="users.remove">Remove</button></li>
+      <li>Bo <button type="button" data-guide="users.remove">Remove</button></li>
+    </ul>
+    <button type="button" data-guide="users.help">Help</button>
+    <a href="#help" data-guide="users.help">Guide</a>
+    <form hidden>
+      <label>Name <input name="name" /></label>
+      <label>Role <select><option>Member</option><option>Admin</option></select></label>
+      <button type="submit">Save</button>
+    </form>
+    <script>
+      const form = document.querySelector('form');
+      document.querySelector('[data-guide="users.new"]').addEventListener('click', () => (form.hidden = false));
+      const announce = (text, guide) => {
+        const note = document.createElement('p');
+        note.setAttribute('role', 'status');
+        if (guide) note.dataset.guide = guide;
+        note.textContent = text;
+        document.body.append(note);
+      };
+      document.getElementById('refresh').addEventListener('click', () => announce('List refreshed'));
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        await fetch('/api/users', { method: 'POST' });
+        form.hidden = true;
+        announce('User created', 'users.created');
+      });
+    </script>
+  </body>
+</html>

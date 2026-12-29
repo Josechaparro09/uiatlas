@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Booking</title>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <!-- Date pickers that are text fields, a range only said in words, and a stepper button. -->
+        <label>Start date <input id="start" /></label>
+        <label>End date <input id="end" /></label>
+        <label>Quantity <input id="quantity" placeholder="2-4" /></label>
+        <label>Crew (2-4) <input type="number" id="crew" /></label>
+        <button type="button" tabindex="-1" id="less" disabled>Less</button>
+        <button type="button" id="next" disabled>Continue</button>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      document.addEventListener('input', () => {
+        const quantity = Number($('quantity').value);
+        const crew = Number($('crew').value);
+        $('next').disabled = !($('start').value && $('end').value > $('start').value && quantity >= 2 && quantity <= 4 && crew >= 2 && crew <= 4);
+      });
+      $('next').addEventListener('click', () => (document.querySelector('main').innerHTML = '<button type="button">Pay now</button>'));
+    </script>
+  </body>
+</html>

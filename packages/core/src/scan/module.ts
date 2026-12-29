@@ -39,6 +39,15 @@ export function children(node: Node): Node[] {
 export const isFunction = (node: Node | null | undefined): boolean =>
   node?.type === 'ArrowFunctionExpression' || node?.type === 'FunctionExpression' || node?.type === 'FunctionDeclaration';
 
+// The address an expression stands for, with "*" for the parts that only the run knows.
+export function computed(node: Node): string | undefined {
+  if (node.type === 'Literal') return typeof node.value === 'string' ? node.value : undefined;
+  if (node.type === 'TemplateLiteral') return node.quasis.map((quasi: Node) => String(quasi.value.cooked ?? '')).join('*');
+  if (node.type !== 'BinaryExpression' || node.operator !== '+') return undefined;
+  const [left, right] = [computed(node.left), computed(node.right)];
+  return left === undefined && right === undefined ? undefined : `${left ?? '*'}${right ?? '*'}`;
+}
+
 export function readModule(file: string, code: string): Module {
   const lang = /\.tsx$/i.test(file) ? 'tsx' : /\.ts$/i.test(file) ? 'ts' : 'jsx';
   const parsed = parseSync(file, code, { lang });
@@ -91,7 +100,23 @@ export function readModule(file: string, code: string): Module {
       while (value?.type === 'CallExpression' && /^[A-Z]/.test(node.id.name)) value = value.arguments[0];
       if (isFunction(value)) define(node.id.name, value!);
     }
-    if (node.type === 'ImportExpression' && typeof node.source.value === 'string') module.specifiers.push(node.source.value);
+    if (node.type === 'ImportExpression') {
+      const loaded = computed(node.source);
+      if (loaded) module.specifiers.push(loaded);
+    }
+    // import.meta.glob('./pages/*.tsx') and require.context('./pages', true, /\.tsx$/) load what matches.
+    if (node.type === 'CallExpression' && node.callee.type === 'MemberExpression') {
+      const { object, property } = node.callee;
+      const first: Node | undefined = node.arguments[0];
+      if (object.type === 'MetaProperty' && /^glob(Eager)?$/.test(property.name ?? '')) {
+        for (const item of first?.type === 'ArrayExpression' ? first.elements : [first]) {
+          const pattern = item && computed(item);
+          if (pattern && !pattern.startsWith('!')) module.specifiers.push(pattern);
+        }
+      } else if (object.name === 'require' && property.name === 'context' && typeof first?.value === 'string') {
+        module.specifiers.push(`${first.value.replace(/\/$/, '')}/${node.arguments[1]?.value === true ? '**/' : ''}*`);
+      }
+    }
     for (const child of children(node)) visit(child);
   };
   visit(module.program);

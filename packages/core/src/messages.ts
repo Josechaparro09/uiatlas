@@ -22,17 +22,27 @@ const HINTS: Record<string, string> = {
   status: '"draft" or "approved"',
   steps: 'a list with at least one step',
   controls: 'a list of controls',
-  expect: 'an object such as {"visible": "users.created-message"}',
+  expect: 'an object with at least one of "visible", "text" and "gone" ("still" alone does not show that a task worked; "row" goes with "visible", "text" or "still"), such as {"visible": "users.created-message"}',
+  checks: 'a list with at least one check, such as [{"goto": "/history", "expect": {"text": "Order saved"}}]',
+  still: 'a text that should be on the page before and after the task, or a list of them',
+  row: 'a text that the row or card contains',
+  text: 'a text that the page should show, or a list of them',
+  gone: 'a text that should no longer be on the page, or a list of them',
   example: 'the text to type',
   option: 'the choice to select',
   effect: '"read" or "write"',
   instruction: 'a short sentence',
   kind: '"button", "link", "textbox", "checkbox", "combobox", "menuitem", "date" or "other"',
   name: 'the visible label, or null when the control has none',
+  pattern: 'the label with each part that is data in braces, such as "Actions for {customer}"',
   origin: '"observed", "inferred" or "confirmed"',
   reach: 'a list of steps',
   source: 'an object with "file" and "line"',
   file: 'the path of a source file',
+  description: 'a short sentence',
+  guide: 'true or false',
+  rolesIncomplete: 'true or false',
+  alsoOn: 'a list of screen ids',
   line: 'a line number starting at 1',
 };
 
@@ -48,6 +58,7 @@ const CONFIG_HINTS: Record<string, string> = {
   query: 'an object of text values, such as {"role": "admin"}',
   storageState: 'the path of a saved browser state file',
   components: 'an object such as {"MyButton": "button"}',
+  values: 'an object from a control id or label to the text to type or choose, such as {"Access code": "1234"}',
   limits: 'an object with "actions", "depth" and "seconds"',
   actions: 'a whole number of 1 or more',
   depth: 'a whole number of 1 or more',
@@ -56,7 +67,21 @@ const CONFIG_HINTS: Record<string, string> = {
   roles: 'an object such as {"admin": {"query": {"role": "admin"}}}',
 };
 
+const NOTES_HINTS: Record<string, string> = {
+  controls: 'an object such as {"users.unnamed-1": {"id": "users.help"}}',
+  unreached: 'a list of objects with "file", "kind", "name" and "reason"',
+  reason: 'a short sentence',
+  nameExpression: 'the expression that computes the name',
+};
+
+const CHECK_EXPECT = 'an object with at least one of "visible", "text", "gone" and "still" ("row" goes with "visible", "text" or "still"), such as {"text": "Order saved"}';
+
 function subject(path: Path, what: string): { name: string; field: Path } {
+  if (path[0] === 'checks' && typeof path[1] === 'number') {
+    const check = `Check ${path[1] + 1}`;
+    if (path[2] === 'steps' && typeof path[3] === 'number') return { name: `${check}, step ${path[3] + 1}`, field: path.slice(4) };
+    return { name: check, field: path.slice(2) };
+  }
   if (path[0] === 'steps' && typeof path[1] === 'number') {
     return { name: `Step ${path[1] + 1}`, field: path.slice(2) };
   }
@@ -67,12 +92,15 @@ function subject(path: Path, what: string): { name: string; field: Path } {
     }
     return { name: control, field: path.slice(2) };
   }
+  if (path[0] === 'unreached' && typeof path[1] === 'number') return { name: `Unreached entry ${path[1] + 1}`, field: path.slice(2) };
   return { name: `The ${what}`, field: path };
 }
 
-function hintFor(field: Path, what?: string): string {
+function hintFor(field: Path, what?: string, path: Path = []): string {
   const key = field.findLast((part) => typeof part === 'string') ?? '';
-  const hints = what === 'config' ? { ...HINTS, ...CONFIG_HINTS } : HINTS;
+  if (path[0] === 'checks' && key === 'expect') return CHECK_EXPECT;
+  const extra = what === 'config' ? CONFIG_HINTS : what === 'notes' ? NOTES_HINTS : {};
+  const hints: Record<string, string> = { ...HINTS, ...extra };
   return (Object.hasOwn(hints, key) && hints[key]) || 'a valid value';
 }
 
@@ -81,13 +109,18 @@ export function missingMessage(path: Path, what: string): string {
   const key = field.join('.');
   if (key === 'example') return `${name} fills a field but has no "example" value. Add "example" with ${hintFor(field)}.`;
   if (key === 'option') return `${name} chooses from a list but has no "option" value. Add "option" with ${hintFor(field)}.`;
-  return `${name} has no "${key}" value. Add "${key}" with ${hintFor(field, what)}.`;
+  return `${name} has no "${key}" value. Add "${key}" with ${hintFor(field, what, path)}.`;
 }
 
 export function invalidMessage(path: Path, what: string): string {
   const { name, field } = subject(path, what);
   if (field.length === 0) return `${name} must be a JSON object written between { and }.`;
-  return `${name} has a wrong "${field.join('.')}" value. Use ${hintFor(field, what)}.`;
+  return `${name} has a wrong "${field.join('.')}" value. Use ${hintFor(field, what, path)}.`;
+}
+
+// What a check of the schema says for itself, after the name of the check it is about.
+export function saidMessage(path: Path, what: string, message: string): string {
+  return path[0] === 'checks' ? `${subject(path, what).name} ${message}` : message;
 }
 
 export function unknownKeyMessage(path: Path, what: string): string {

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Orders</title>
+    <style>
+      .mask { position: fixed; inset: 0; background: rgb(0 0 0 / 40%); display: flex; }
+      .mask > div { margin: auto; background: white; padding: 20px; }
+      .icon { width: 24px; height: 24px; }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <main>
+        <h1>Orders</h1>
+        <button type="button" id="help">Help</button>
+        <button type="button">New order</button>
+        <div><button type="button" class="icon" id="refresh"></button></div>
+      </main>
+    </div>
+    <script>
+      document.getElementById('refresh').onclick = () => {};
+      document.getElementById('help').onclick = () => {
+        const mask = document.createElement('div');
+        mask.className = 'mask';
+        mask.innerHTML = '<div role="dialog" aria-label="Help"><p>Orders are listed here.</p><button type="button">Got it</button></div>';
+        mask.querySelector('button').onclick = () => mask.remove();
+        document.body.append(mask);
+      };
+    </script>
+  </body>
+</html>

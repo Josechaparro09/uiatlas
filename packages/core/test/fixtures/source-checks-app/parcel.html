@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A number with its own shape</title></head>
+  <body>
+    <form>
+      <label for="doc">Parcel tracking number</label> <input id="doc" />
+      <p id="said"></p>
+      <button>Find parcel</button>
+    </form>
+    <script>
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        const value = doc.value;
+        if (/^PK-\d{5}-XZ$/.test(value)) document.body.insertAdjacentHTML('beforeend', '<button>Show route</button>');
+        else said.textContent = 'Not valid';
+      };
+    </script>
+  </body>
+</html>

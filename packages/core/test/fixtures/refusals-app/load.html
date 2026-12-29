@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A check that depends on a radio</title></head>
+  <body>
+    <form novalidate>
+      <div role="radiogroup" aria-labelledby="kind">
+        <span id="kind">Load type</span>
+        <label><input type="radio" name="r1" /> Sealed box</label>
+        <label><input type="radio" name="r1" /> Loose parts</label>
+      </div>
+      <label for="unit">Container number</label> <input id="unit" />
+      <p id="said" role="alert"></p>
+      <button>Book slot</button>
+    </form>
+    <script type="module" src="load.js"></script>
+  </body>
+</html>

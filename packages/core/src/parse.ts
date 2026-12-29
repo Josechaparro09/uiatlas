@@ -1,7 +1,7 @@
 import type { z } from 'zod';
 import { readJson, type JsonNode } from './json-reader.ts';
 import * as messages from './messages.ts';
-import { flowSchema, screenSchema, stepSchemas, type Flow, type Screen } from './schema.ts';
+import { flowSchema, notesSchema, screenSchema, stepSchemas, type Flow, type Notes, type Screen } from './schema.ts';
 import { formatPath, positionAt, sources, type Path, type Problem } from './source.ts';
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; problems: Problem[] };
@@ -12,6 +12,10 @@ export function parseFlow(text: string, file: string): ParseResult<Flow> {
 
 export function parseScreen(text: string, file: string): ParseResult<Screen> {
   return parseFile(screenSchema, 'screen', text, file);
+}
+
+export function parseNotes(text: string, file: string): ParseResult<Notes> {
+  return parseFile(notesSchema, 'notes', text, file);
 }
 
 export function parseFile<T extends object>(schema: z.ZodType<T>, what: string, text: string, file: string): ParseResult<T> {
@@ -45,7 +49,8 @@ function schemaProblems(issues: z.core.$ZodIssue[], root: JsonNode, what: string
   const problems: Problem[] = [];
   for (const issue of issues) {
     const step = stepPathOf(issue.path as Path);
-    if (step) faultySteps.set(formatPath(step), step);
+    // A check of our own says what is wrong itself.
+    if (step && !(issue.code === 'custom' && issue.params?.said)) faultySteps.set(formatPath(step), step);
     else problems.push(...toProblems(issue, [], root, what, file));
   }
   for (const path of faultySteps.values()) {
@@ -65,6 +70,7 @@ function schemaProblems(issues: z.core.$ZodIssue[], root: JsonNode, what: string
 
 function stepPathOf(path: Path): Path | undefined {
   if (path[0] === 'steps' && path.length >= 2) return path.slice(0, 2);
+  if (path[0] === 'checks' && path[2] === 'steps' && path.length >= 4) return path.slice(0, 4);
   if (path[0] === 'controls' && path[2] === 'reach' && path.length >= 4) return path.slice(0, 4);
   return undefined;
 }
@@ -84,7 +90,7 @@ function toProblems(issue: z.core.$ZodIssue, prefix: Path, root: JsonNode, what:
       return { ...problem([...path, key], messages.unknownKeyMessage([...path, key], what)), ...keyAt };
     });
   }
-  const message = nodeAt(root, path) ? messages.invalidMessage(path, what) : messages.missingMessage(path, what);
+  const message = issue.code === 'custom' && issue.params?.said ? messages.saidMessage(path, what, issue.message) : nodeAt(root, path) ? messages.invalidMessage(path, what) : messages.missingMessage(path, what);
   return [problem(path, message)];
 }
 

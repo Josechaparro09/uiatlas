@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Board</title>
+    <style>
+      .board { display: flex; gap: 8px; }
+      .column, .card, article { border: 1px solid; padding: 4px; }
+    </style>
+  </head>
+  <body>
+    <h1>Board</h1>
+    <button type="button" data-guide="board.add">Add card</button>
+    <article aria-label="Pinned note">
+      <p>Read me</p>
+      <button type="button" data-guide="board.dismiss">Dismiss</button>
+    </article>
+    <div class="board">
+      <div class="column">
+        <h2>Todo</h2>
+        <div class="card">
+          <div class="title"><h3>Ada</h3></div>
+          <p>Paint the door</p>
+          <button type="button" data-guide="board.complete">Complete</button>
+        </div>
+        <div class="card">
+          <div class="title"><h3>Cy</h3></div>
+          <p>Fix the tap</p>
+          <button type="button" data-guide="board.complete">Complete</button>
+        </div>
+      </div>
+      <div class="column">
+        <h2>Doing</h2>
+        <div class="card card--late">
+          <div class="title"><h3>Bruno</h3></div>
+          <p>Cut the hedge</p>
+          <button type="button" data-guide="board.complete">Complete</button>
+        </div>
+      </div>
+      <section class="column" aria-label="Done">
+        <div class="card">
+          <div class="title"><h3>Dee</h3></div>
+          <p>Sweep up</p>
+        </div>
+      </section>
+    </div>
+    <p role="status" id="said"></p>
+    <script>
+      const dismiss = document.querySelector('[data-guide="board.dismiss"]');
+      dismiss.addEventListener('click', () => (document.querySelector('article p').textContent = 'Dismissed'));
+      for (const button of document.querySelectorAll('[data-guide="board.complete"]')) {
+        button.addEventListener('click', () => {
+          const card = button.closest('.card');
+          button.remove();
+          document.querySelector('section.column').append(card);
+          document.getElementById('said').textContent = `Completed the card of ${card.querySelector('h3').textContent}`;
+        });
+      }
+    </script>
+  </body>
+</html>

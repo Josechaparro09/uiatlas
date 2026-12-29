@@ -145,7 +145,7 @@ export function demoSuite(app: 'react' | 'html', part: 'admin' | 'viewer' | 'beh
     test.each(flows)('completes the flow $id with the expected writes', async (flow) => {
       await open(flow.start, flow.role);
       for (const step of flow.steps) await perform(page, step);
-      await locate(page, flow.expect.visible).waitFor();
+      await locate(page, flow.expect.visible!).waitFor();
       const writes = flow.steps.filter((step) => 'effect' in step && step.effect === 'write').length;
       expect(await (await fetch(`${base}/api/__stats`)).json()).toEqual({ writes });
     });

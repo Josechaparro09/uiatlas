@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A dialog over a backdrop</title></head>
+  <body>
+    <main><h1>Lessons</h1><button type="button" id="adder">Add lesson</button></main>
+    <script>
+      adder.onclick = () => {
+        const layer = document.body.appendChild(document.createElement('div'));
+        layer.innerHTML = '<div style="position:fixed;inset:0;cursor:pointer;background:#0004"></div><div role="dialog" aria-label="Add lesson" style="position:fixed;top:20%;left:30%;background:#fff;padding:2em"><button type="button">Save</button></div>';
+        layer.firstChild.onclick = () => layer.remove();
+      };
+    </script>
+  </body>
+</html>

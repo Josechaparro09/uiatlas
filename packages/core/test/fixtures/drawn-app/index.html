@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Drawn</title>
+<style>
+  .box { position: relative; display: block; padding-left: 26px; cursor: pointer; }
+  .box input { position: absolute; left: 0; top: 0; margin: 0; opacity: 0; z-index: -1; }
+  .box i { position: absolute; left: 0; top: 0; width: 16px; height: 16px; border: 1px solid; }
+  .over { position: relative; display: inline-block; }
+  .over input { position: absolute; left: 0; top: 0; width: 16px; height: 16px; margin: 0; opacity: 0; }
+  .over i { position: relative; display: inline-block; width: 18px; height: 18px; border: 1px solid; }
+  #popup { position: absolute; left: 200px; top: 40px; background: white; border: 1px solid; }
+  #popup a { display: block; cursor: pointer; padding: 4px; }
+</style>
+<body>
+  <main>
+    <h1>Drawn controls</h1>
+    <label class="box"><input type="checkbox" id="inactive" /><i></i>Show inactive</label>
+    <button hidden id="restore">Restore</button>
+    <label class="over"><input type="checkbox" id="pin" aria-label="Pin list" /><i></i></label>
+    <button hidden id="unpin">Unpin</button>
+    <div id="wizard">
+      <div id="first">
+        <label for="who">Patient</label>
+        <div id="trigger" aria-haspopup="listbox" aria-controls="people" aria-expanded="false">
+          <button type="button" id="who">Pick one</button>
+        </div>
+        <label>Doctor <select id="doctor"><option value="">Pick a doctor</option><option>Vega</option><option>Soto</option></select></label>
+        <label class="box"><input type="radio" name="priority" checked /><i></i>Routine</label>
+        <label class="box"><input type="radio" name="priority" /><i></i>Urgent</label>
+      </div>
+      <div id="second" hidden>
+        <label class="box"><input type="checkbox" id="consent" /><i></i>Consent signed</label>
+      </div>
+    </div>
+    <div id="footer">
+      <button type="button">Cancel</button>
+      <button type="button" id="next" disabled tabindex="-1">Next</button>
+      <button type="button" id="create" disabled tabindex="-1" hidden>Create order</button>
+    </div>
+  </main>
+  <script>
+    const get = (id) => document.getElementById(id);
+    get('inactive').onchange = (event) => (get('restore').hidden = !event.target.checked);
+    get('pin').onchange = (event) => (get('unpin').hidden = !event.target.checked);
+    // As some libraries do, a button that is off is also taken out of the tab order.
+    const enable = (id, on) => {
+      get(id).disabled = !on;
+      get(id).tabIndex = on ? 0 : -1;
+    };
+    const close = () => {
+      get('popup')?.remove();
+      get('trigger').setAttribute('aria-expanded', 'false');
+    };
+    get('doctor').onchange = () => enable('next', get('who').textContent !== 'Pick one' && get('doctor').value !== '');
+    get('who').onclick = () => {
+      if (get('popup')) return close();
+      get('trigger').setAttribute('aria-expanded', 'true');
+      const popup = document.createElement('div');
+      popup.id = 'popup';
+      popup.innerHTML = '<input role="combobox" aria-expanded="true" aria-controls="people" aria-label="Search patient" /><ul role="listbox" id="people"></ul>';
+      for (const name of ['Carla Ruiz', 'Luis Mora']) {
+        const item = document.createElement('li');
+        item.setAttribute('role', 'option');
+        item.innerHTML = `<a tabindex="0"><span>${name}</span> <span>CC-${name.length}</span></a>`;
+        item.querySelector('a').onclick = () => {
+          get('who').textContent = name;
+          enable('next', get('doctor').value !== '');
+          close();
+        };
+        popup.querySelector('ul').append(item);
+      }
+      document.body.append(popup);
+    };
+    get('next').onclick = () => {
+      get('first').hidden = true;
+      get('second').hidden = false;
+      get('next').hidden = true;
+      get('create').hidden = false;
+    };
+    get('consent').onchange = (event) => enable('create', event.target.checked);
+    get('create').onclick = () => {
+      get('second').innerHTML = '<p role="status">Order created</p>';
+      get('footer').remove();
+    };
+  </script>
+</body>

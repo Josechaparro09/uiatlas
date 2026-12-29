@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Boxes that ask for a time by their placeholder</title></head>
+  <body>
+    <form>
+      <label for="opens">Opens at</label> <input id="opens" placeholder="HH:mm" />
+      <label for="closes">Closes at</label> <input id="closes" placeholder="HH:mm" />
+      <p id="said"></p>
+      <button>Save hours</button>
+    </form>
+    <script>
+      const time = /^([01]\d|2[0-3]):[0-5]\d$/;
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        if (time.test(opens.value) && time.test(closes.value) && closes.value > opens.value) document.body.insertAdjacentHTML('beforeend', '<button>Publish hours</button>');
+        else said.textContent = 'Closing must be later than opening';
+      };
+    </script>
+  </body>
+</html>

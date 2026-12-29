@@ -1,0 +1,10 @@
+{
+  "version": "1",
+  "id": "users.find",
+  "goal": "Buscar un usuario",
+  "role": "viewer",
+  "status": "approved",
+  "start": "/users",
+  "steps": [{ "fill": "users.search", "example": "Ana" }],
+  "expect": { "visible": "users.search" }
+}

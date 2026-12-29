@@ -1,22 +1,22 @@
-import type { Flow, Screen, Step } from './schema.ts';
+import type { Expected, Flow, Screen, Step } from './schema.ts';
 import { formatPath, positionAt, sources, type Path, type Problem } from './source.ts';
 
 export function checkMap({ screens, flows }: { screens: Screen[]; flows: Flow[] }): Problem[] {
   const problems: Problem[] = [];
-  const report = (owner: Screen | Flow, fallback: string, path: Path, message: string) => {
+  const report = (owner: Screen | Flow, fallback: string, path: Path, message: string, warning?: boolean) => {
     const source = sources.get(owner);
     const position = source ? positionAt(source.root, path) : { line: 1, column: 1 };
-    problems.push({ file: source?.file ?? fallback, path: formatPath(path), ...position, message });
+    problems.push({ file: source?.file ?? fallback, path: formatPath(path), ...position, message, ...(warning ? { warning } : {}) });
   };
   const fileOf = (owner: Screen | Flow, fallback: string) => sources.get(owner)?.file ?? fallback;
 
-  const controls = new Map<string, { roles: string[]; file: string }>();
+  const controls = new Map<string, { roles: string[]; incomplete: boolean; file: string }>();
   for (const screen of screens) {
     const fallback = `screens/${screen.id}.json`;
     screen.controls.forEach((control, index) => {
       const first = controls.get(control.id);
       if (!first) {
-        controls.set(control.id, { roles: control.roles, file: fileOf(screen, fallback) });
+        controls.set(control.id, { roles: control.roles, incomplete: control.rolesIncomplete ?? false, file: fileOf(screen, fallback) });
         return;
       }
       const message = `The control id "${control.id}" is already used in ${first.file}. Give each control its own id.`;
@@ -37,12 +37,22 @@ export function checkMap({ screens, flows }: { screens: Screen[]; flows: Flow[] 
       return;
     }
     for (const role of roles.filter((role) => !control.roles.includes(role))) {
-      report(owner, fallback, path, `${subject} uses the control "${id}", but the role "${role}" is not allowed to use it. ${advice}`);
+      if (control.incomplete) {
+        const message = `${subject} uses the control "${id}", which the map has not seen for the role "${role}" (its roles are incomplete). The browser decides.`;
+        report(owner, fallback, path, message, true);
+      } else report(owner, fallback, path, `${subject} uses the control "${id}", but the role "${role}" is not allowed to use it. ${advice}`);
     }
   };
 
+  const screenIds = new Set(screens.map((screen) => screen.id));
   for (const screen of screens) {
     screen.controls.forEach((control, controlIndex) => {
+      control.alsoOn?.forEach((other, index) => {
+        if (screenIds.has(other) && other !== screen.id) return;
+        const why = other === screen.id ? 'which is the screen that lists it' : 'which does not exist';
+        const message = `The control "${control.id}" says it is also on the screen "${other}", ${why}.`;
+        report(screen, `screens/${screen.id}.json`, ['controls', controlIndex, 'alsoOn', index], message);
+      });
       control.reach?.forEach((step, index) => {
         const used = reference(step);
         if (!used) return;
@@ -60,11 +70,21 @@ export function checkMap({ screens, flows }: { screens: Screen[]; flows: Flow[] 
     if (first === undefined) flowFiles.set(flow.id, fileOf(flow, fallback));
     else report(flow, fallback, ['id'], `The flow id "${flow.id}" is already used in ${first}. Give each flow its own id.`);
 
-    const references = flow.steps.flatMap((step, index) => {
-      const used = reference(step);
-      return used ? [{ ...used, path: ['steps', index, used.key], subject: `Step ${index + 1}` }] : [];
-    });
-    references.push({ key: 'visible', id: flow.expect.visible, path: ['expect', 'visible'], subject: 'The expected result' });
+    const inSteps = (steps: Step[], at: Path, subject: (number: number) => string) =>
+      steps.flatMap((step, index) => {
+        const used = reference(step);
+        return used ? [{ ...used, path: [...at, 'steps', index, used.key], subject: subject(index + 1) }] : [];
+      });
+    const inExpect = ({ visible }: Expected, at: Path, subject: string) =>
+      visible ? [{ id: visible, path: [...at, 'expect', 'visible'], subject }] : [];
+    const references = [
+      ...inSteps(flow.steps, [], (number) => `Step ${number}`),
+      ...inExpect(flow.expect, [], 'The expected result'),
+      ...(flow.checks ?? []).flatMap((check, index) => [
+        ...inSteps(check.steps ?? [], ['checks', index], (number) => `Check ${index + 1}, step ${number}`),
+        ...inExpect(check.expect, ['checks', index], `The expected result of check ${index + 1}`),
+      ]),
+    ];
 
     for (const used of references) {
       checkReference(flow, fallback, used, [flow.role], 'Change the role of the flow or of the control.');

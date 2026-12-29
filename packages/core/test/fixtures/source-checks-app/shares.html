@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Parts that add up to a whole</title></head>
+  <body>
+    <form>
+      <label for="sales">Sales share</label> <input id="sales" type="number" />
+      <label for="support">Support share</label> <input id="support" type="number" />
+      <label for="research">Research share</label> <input id="research" type="number" />
+      <p id="said"></p>
+      <button>Save split</button>
+    </form>
+    <script>
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        if (Number(sales.value) + Number(support.value) + Number(research.value) === 100) document.body.insertAdjacentHTML('beforeend', '<button>Apply split</button>');
+        else said.textContent = 'The shares must add up to 100%';
+      };
+    </script>
+  </body>
+</html>

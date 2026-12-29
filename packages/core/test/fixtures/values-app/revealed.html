@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A field that only some values bring up</title></head>
+  <body>
+    <form novalidate>
+      <label for="seats">Seats</label> <input id="seats" type="number" />
+      <div id="more"></div>
+      <p id="said"></p>
+      <button>Reserve</button>
+    </form>
+    <script>
+      seats.oninput = () => {
+        const few = seats.value && Number(seats.value) < 40;
+        more.innerHTML = few ? '<label>Reason for a small room <input /></label>' : '';
+      };
+      document.forms[0].onsubmit = (event) => {
+        event.preventDefault();
+        if (Number(seats.value) >= 40) document.body.insertAdjacentHTML('beforeend', '<button>Print ticket</button>');
+        else said.textContent = 'Seats must be at least 40';
+      };
+    </script>
+  </body>
+</html>

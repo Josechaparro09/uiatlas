@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Choices made with buttons</title></head>
+  <body>
+    <div id="box">
+      <label for="who">Rider name</label> <input id="who" />
+      <div>
+        <span>Direction</span>
+        <div id="way">
+          <button type="button" aria-pressed="false">Outbound only</button>
+          <button type="button" aria-pressed="false">Return only</button>
+          <button type="button" aria-pressed="false">Both ways</button>
+        </div>
+      </div>
+      <div>
+        <span>Shift</span>
+        <div id="shift"><button type="button" class="card">Morning</button><button type="button" class="card">Evening</button></div>
+      </div>
+      <button type="button" id="keep" disabled>Save ride</button>
+    </div>
+    <script>
+      const picked = {};
+      const draw = () => (keep.disabled = !(who.value && picked.way && picked.shift));
+      for (const group of [way, shift]) {
+        for (const button of group.children) {
+          button.onclick = () => {
+            picked[group.id] = button.textContent;
+            for (const other of group.children) {
+              if (group === way) other.setAttribute('aria-pressed', other === button);
+              else other.className = other === button ? 'card on' : 'card';
+            }
+            draw();
+          };
+        }
+      }
+      who.oninput = draw;
+      keep.onclick = () => {
+        box.innerHTML = `<button type="button">Pass of ${who.value}, ${picked.way}, ${picked.shift}</button>`;
+      };
+    </script>
+  </body>
+</html>

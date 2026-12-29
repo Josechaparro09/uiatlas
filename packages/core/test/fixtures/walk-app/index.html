@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Customers</title></head>
+  <body>
+    <h1>Customers</h1>
+    <button type="button" id="new">New customer</button>
+    <button type="button" aria-label="Help"></button>
+    <button type="button" id="remind">Send reminder</button>
+    <button type="button" style="width: 20px; height: 20px"></button>
+    <table>
+      <tr><td>Ada Fernsby</td><td><button type="button" aria-label="Actions for Ada Fernsby">...</button></td></tr>
+      <tr><td>Alex Doe</td><td><button type="button" aria-label="Actions for Alex Doe">...</button></td></tr>
+    </table>
+    <div id="dialog" role="dialog" aria-label="New customer" hidden>
+      <label>Full name <input /></label>
+      <button type="button">Save</button>
+    </div>
+    <script>
+      const admin = new URLSearchParams(location.search).get('role') === 'admin';
+      if (admin) document.body.insertAdjacentHTML('beforeend', '<button type="button">Delete all</button>');
+      // A message that is gone before the page is quiet.
+      document.getElementById('remind').onclick = () => {
+        document.body.insertAdjacentHTML('beforeend', '<div id="toast"><div role="status">Reminder sent</div><button type="button" aria-label="Dismiss">x</button></div>');
+        setTimeout(() => document.getElementById('toast').remove(), 150);
+      };
+      document.getElementById('new').onclick = () => (document.getElementById('dialog').hidden = false);
+    </script>
+  </body>
+</html>

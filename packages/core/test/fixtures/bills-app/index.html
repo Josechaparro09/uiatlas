@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Bills</title>
+    <style>
+      .figure { display: inline-block }
+      .pair { display: flex }
+      .closed { display: none }
+      dialog { position: static }
+    </style>
+  </head>
+  <body>
+    <nav><a href="/">Home</a> <a href="/bills">Bills</a></nav>
+    <main></main>
+    <div id="notices"></div>
+    <script type="module">
+      const { paid } = await (await fetch('/api/state')).json();
+      const fault = new URLSearchParams(location.search).get('fault');
+      const row = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+      const terms = (pairs) => `<dl>${pairs.map(([term, value]) => `<dt>${term}</dt><dd>${value}</dd>`).join('')}</dl>`;
+      const pages = {
+        '/': () => `<h1>Home</h1>
+          <div class="card"><h2>Taken today</h2><p class="figure">$ ${paid ? '98.90' : '0'}</p> <a href="/bills">Record a payment</a></div>
+          <div class="card"><h2>Bills to pay</h2><p class="figure">${paid ? 1 : 2}</p></div>
+          <div class="card"><p>Next visit</p><p>12 Jan 2027</p></div>
+          <h2>Last receipts</h2>
+          <table>
+            <tr><th>Receipt</th><th>Customer</th><th>Value</th></tr>
+            ${paid ? row(['R-20', 'Ana Ruiz', '$ 98.90']) : ''}${row(['R-19', 'Bram Kestrel', '$ 12.00'])}
+          </table>`,
+        '/bills': () => `<h1>Bills</h1>
+          <table>
+            <tr><th>Number</th><th>Customer</th><th>State</th><th></th></tr>
+            ${row(['B-1', 'Ana Ruiz', paid ? 'Paid' : 'Open', paid ? '' : '<button type="button">Pay</button>'])}
+            ${row(['B-2', 'Ana Ruiz', 'Open', '<button type="button">Pay</button>'])}
+          </table>`,
+        '/receipt': () => `<h1>Receipt</h1>
+          ${paid ? '<p>Receipt R-20 for $ 98.90</p><button type="button" id="show">Show receipt</button>' : ''}
+          <h2>Bills to pay</h2>
+          <label>Amount <input /></label>
+          <p>Office of Ana Ruiz</p>
+          <dialog></dialog>`,
+      };
+      customElements.define('till-hour', class extends HTMLElement {
+        connectedCallback() {
+          this.attachShadow({ mode: 'open' }).innerHTML = `<span><b>${this.dataset.at}</b></span>`;
+        }
+      });
+      pages['/till'] = () => `<h1>Till</h1>
+        <div><h2>Waiting</h2>${paid ? '' : '<p>Luis Park</p>'}<p>Nora Field</p></div>
+        <div><h2>Served</h2><p>Omar Reyes</p>${paid ? '<p>Vera Stone</p>' : ''}</div>
+        <p>Last used at <till-hour data-at="${paid ? '10:30' : '08:00'}"></till-hour> today</p>
+        ${paid ? '<p>Receipt R-20 for $ 98.90</p><section><h2>Receipt R-20</h2></section>' : ''}
+        <table>${row(['Cash', paid ? 1 : 0, paid ? '$ 98.90' : '$ 0'])}${row(['Card', 0, '$ 0'])}</table>
+        <div><p>Ana Ruiz</p><p>C-1 · Main Street · Owes $ ${paid ? '5.00' : '103.90'}</p></div>
+        ${paid ? '<div><p>Cleo Marsh</p><a href="/">Pay now</a></div>' : ''}`;
+      pages['/meters'] = () => `<h1>Meters</h1>
+        <table><tr><th>Meter</th><th>Seal</th><th>Reader</th></tr>${row(['M-1', paid ? 'Blue' : 'Red', 'Ana'])}${row(['M-2', paid ? 'Blue' : 'Red', paid ? 'Luis' : 'Ana'])}</table>`;
+      const cycle = (name, open, owed) => `<div class="cycle">
+          <div><strong>${name}</strong> <span>12 bills</span></div>
+          <button type="button">Summary of ${name}</button>
+          <div class="closed">
+            ${terms([['Billed', '$ 300'], ['Open bills', open]])}
+            <table><tr><th>Use</th><th>Bills</th><th>Owed</th></tr>${row(['Homes', 7, owed])}${row(['Shops', 5, '$ 0'])}</table>
+          </div>
+          <details><summary>Notes</summary><p>Owed in all ${owed}</p></details>
+        </div>`;
+      pages['/cycles'] = () => `<h1>Cycles</h1>
+        <div role="tablist"><button type="button" role="tab" aria-selected="true">List</button><button type="button" role="tab" aria-selected="false">By month</button></div>
+        <section><p>Two cycles</p></section>`;
+      const months = () => `<p>Bills paid: ${paid ? 1 : 0}</p>${cycle('October 2026', paid ? 1 : 2, paid ? '$ 12.00' : '$ 110.90')}${cycle('September 2026', 0, '$ 0')}`;
+      const main = document.querySelector('main');
+      main.innerHTML = pages[location.pathname]();
+      main.querySelectorAll('[role=tab]').forEach((tab, at, tabs) => {
+        tab.addEventListener('click', () => {
+          for (const each of tabs) each.setAttribute('aria-selected', String(each === tab));
+          main.querySelector('section').innerHTML = at ? months() : '<p>Two cycles</p>';
+          for (const button of main.querySelectorAll('.cycle > button')) button.addEventListener('click', () => button.nextElementSibling.classList.toggle('closed'));
+        });
+      });
+      main.querySelector('#show')?.addEventListener('click', () => {
+        const pairs = [['Customer', 'Ana Ruiz (C-1)'], ['Date', '29 Dec 2026'], ['Value', '$ 98.90'], ['In words', 'ninety-eight and ninety'], ['Received', '$ 100.00'], ['Change', '$ 1.10']];
+        main.querySelector('dialog').innerHTML = `<h2>Copy of the receipt</h2>${terms(pairs)}<div class="pair"><span>Service restored</span><span>Yes</span></div><button type="button">Print</button>`;
+        main.querySelector('dialog').show();
+      });
+      for (const button of main.querySelectorAll('td button')) {
+        button.addEventListener('click', async () => {
+          await fetch('/api/pay', { method: 'POST' });
+          button.closest('tr').children[2].textContent = 'Paid';
+          button.remove();
+          document.getElementById('notices').innerHTML = `<div role="status">${fault === 'message' ? 'Payment kept' : 'Payment recorded with receipt R-20'}</div>`;
+          document.querySelector('[role=status]').addEventListener('click', (event) => event.target.remove());
+        });
+      }
+    </script>
+  </body>
+</html>

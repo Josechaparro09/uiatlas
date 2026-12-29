@@ -1,6 +1,6 @@
 // A template is a component or factory that stands for one control; each use of it is a control.
 import type { Kind } from '../kinds.ts';
-import { literal, type Element, type Part } from './model.ts';
+import { isLabelProp, literal, type Element, type Part } from './model.ts';
 import { isFunction, type Definition, type Node } from './module.ts';
 import { partsOf, propertiesOf } from './values.ts';
 
@@ -69,7 +69,10 @@ export function functionLookup(definition: Definition, args: Node[], code: strin
   return (expression) => values.get(expression);
 }
 
-const FORWARDED = new Set(['children', 'label', 'title', 'text', 'name', 'caption', 'aria-label', 'ariaLabel']);
+const FORWARDED = new Set([
+  ...['children', 'label', 'title', 'text', 'name', 'caption', 'aria-label', 'ariaLabel'],
+  ...['labelText', 'titleText', 'fieldLabel', 'buttonLabel', 'accessibilityLabel'],
+]);
 
 // Whether a component's only control takes its name from what the component is given.
 export function forwardsProps(definition: Definition, template: Template): boolean {
@@ -78,6 +81,7 @@ export function forwardsProps(definition: Definition, template: Template): boole
   if (template.el.spread) return true;
   const probe = new Map([...FORWARDED].map((name): [string, Part[]] => [name, ['\0']]));
   const filled = instantiate(template, componentLookup(definition, probe, ['\0']));
-  const parts = [filled.label, filled.el.text, filled.el.attrs.get('aria-label'), filled.el.attrs.get('title'), filled.el.attrs.get('placeholder')];
+  const attrs = [...filled.el.attrs].filter(([name]) => ['aria-label', 'title', 'text', 'placeholder'].includes(name) || isLabelProp(name));
+  const parts = [filled.label, filled.el.text, ...attrs.map(([, value]) => value)];
   return parts.some((list) => list && literal(list)?.includes('\0'));
 }

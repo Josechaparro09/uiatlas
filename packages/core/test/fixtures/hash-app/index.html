@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+  <head><title>Depot</title></head>
+  <body>
+    <nav><a href="#/home">Home</a> <a href="#/orders">Orders</a></nav>
+    <main></main>
+    <div id="notices"></div>
+    <script>
+      // The address after the "#" says which screen is shown, as the routers of static sites do.
+      const main = document.querySelector('main');
+      const role = new URLSearchParams(location.search).get('role');
+      const orders = [{ id: 17, customer: 'Ana' }, { id: 18, customer: 'Luis' }];
+      // Kept while the page is: a new address does not close it, only a load does.
+      const panels = ['filters', 'totals', 'notes', 'files', 'routes', 'taxes', 'offers', 'returns', 'drivers', 'claims'];
+      let opened = '';
+      let archived = 0;
+      const notice = (text) => { document.querySelector('#notices').innerHTML = `<div role="status">${text}</div>`; };
+      const screens = {
+        home: () => { main.innerHTML = '<h1>Today</h1><button>Refresh</button>'; },
+        orders: () => {
+          main.innerHTML = `<h1>Orders</h1>${opened ? `<button>Copy ${opened}</button>` : panels.map((name) => `<button id="${name}">Show ${name}</button>`).join(' ')}
+            <ul>${orders.map(({ id, customer }) => `<li><a href="#/orders/${id}">Order ${id}</a> ${customer}</li>`).join('')}</ul>`;
+          for (const button of main.querySelectorAll('button[id]')) button.addEventListener('click', () => { opened = button.id; draw(); });
+        },
+        order: (id) => {
+          main.innerHTML = `<h1>Order ${id}</h1>${role === 'admin' ? '<button id="archive">Archive</button>' : ''}<p>Archived ${archived} times</p>`;
+          main.querySelector('#archive')?.addEventListener('click', () => { archived++; notice('Order archived'); screens.order(id); });
+        },
+      };
+      function draw() {
+        const [, name, id] = location.hash.replace(/\?.*$/, '').split('/');
+        if (!name) return location.replace('#/home');
+        setTimeout(() => (id ? screens.order(id) : screens[name]()), 30);
+      }
+      addEventListener('hashchange', draw);
+      draw();
+    </script>
+  </body>
+</html>

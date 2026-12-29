@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Payments</title></head>
+  <body>
+    <nav><a href="/">Home</a></nav>
+    <main></main>
+    <script>
+      const paid = () => localStorage.getItem('paid') === 'yes';
+      const row = (cells) => `<tr>${cells.map((cell) => `<td>${cell}</td>`).join('')}</tr>`;
+      const main = document.querySelector('main');
+      const pages = {
+        '/': () => `<h1>Payments</h1>
+          <p>Ends 31 Dec 2026</p>
+          <label>Amount <input id="amount" /></label>
+          <button type="button" id="pay">Pay</button>
+          <button type="button" id="more">Show terms</button>
+          <div id="out"></div>`,
+        '/register': () => `<h1>Register</h1>
+          <table>
+            <tr><th>Number</th><th>Date</th><th>State</th><th></th></tr>
+            ${row(['R-7', '18 Nov 2026', paid() ? 'Settled' : 'Overdue', '<button type="button">Void</button> <button type="button">Print</button>'])}
+            ${paid() ? row(['R-20', '29 Dec 2026', 'Recorded', '<a href="/">Ana Ruiz</a>']) : ''}
+          </table>
+          <article><h2>Till summary</h2><span>${paid() ? 'Closed' : 'Open'}</span> <span>Ana Ruiz</span> <button type="button">Archive</button></article>`,
+        '/summary': () => `<h1>Summary</h1>
+          <p>Cash desk</p>
+          <p>Total $ ${paid() ? 130 : 100}</p>
+          <p>***</p>
+          ${paid() ? '<p>Last: Ana Ruiz</p><p>Last: Ana Ruiz</p><button type="button">Undo</button>' : ''}`,
+        '/review': () => '<h1>Review</h1><p>Fee $ 5</p><button type="button" id="confirm">Confirm</button>',
+        '/receipt': () => '<h1>Receipt R-21</h1><p>Fee $ 5</p>',
+        '/history': () => `<h1>History</h1>${paid() ? '<button type="button" id="tab">Receipts</button>' : ''}<div id="out"></div>`,
+      };
+      main.innerHTML = pages[location.pathname]();
+      const on = (id, run) => document.getElementById(id)?.addEventListener('click', run);
+      on('tab', () => (document.getElementById('out').innerHTML = '<p>Receipt R-20 of Ana Ruiz</p>'));
+      document.querySelector('td button')?.addEventListener('click', (event) => (event.target.closest('tr').children[2].textContent = 'Voided'));
+      on('more', () => (document.getElementById('out').innerHTML = '<p>Terms of payment</p><p>No refunds after 30 days</p>'));
+      on('confirm', () => fetch('/api/pay', { method: 'POST' }).then(() => location.assign('/receipt')));
+      on('pay', async () => {
+        await fetch('/api/pay', { method: 'POST' });
+        localStorage.setItem('paid', 'yes');
+        const many = Array.from({ length: 26 }, (_, at) => `<li>Line ${at + 1}</li>`).join('');
+        const long = Number(document.getElementById('amount').value) > 100 ? many : '';
+        document.getElementById('out').innerHTML = `<p>Receipt R-20</p><p>Paid on 29 Dec 2026</p><ul>${long}</ul><p>${'Thank you. '.repeat(10)}</p><div role="status">Payment received</div>`;
+      });
+    </script>
+  </body>
+</html>

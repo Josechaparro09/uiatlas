@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>A number asked by a plain box</title></head>
+  <body>
+    <main>
+      <form onsubmit="return false">
+        <label for="party">Party</label>
+        <input id="party" role="spinbutton" />
+        <p id="said" role="alert"></p>
+        <button type="button" id="next">Next</button>
+      </form>
+    </main>
+    <script>
+      next.onclick = () => {
+        if (!/^\d+$/.test(party.value)) said.textContent = 'Say how many';
+        else if (Number(party.value) < 10) said.textContent = 'At least 10';
+        else document.querySelector('main').innerHTML = '<button type="button">Finish</button>';
+      };
+    </script>
+  </body>
+</html>

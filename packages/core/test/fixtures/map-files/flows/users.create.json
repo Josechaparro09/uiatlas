@@ -1,0 +1,15 @@
+{
+  "version": "1",
+  "id": "users.create",
+  "goal": "Create a user",
+  "role": "admin",
+  "status": "draft",
+  "start": "/users",
+  "steps": [
+    { "click": "users.new" },
+    { "fill": "users.name", "example": "Ana" },
+    { "select": "users.role", "option": "Admin" },
+    { "click": "users.save", "effect": "write" }
+  ],
+  "expect": { "visible": "users.created" }
+}

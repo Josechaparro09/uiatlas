@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Widgets</title>
+    <style>
+      .away { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+      .drop, .switch { display: inline-flex; position: relative; border: 1px solid; cursor: pointer; }
+      .trigger { width: 24px; height: 24px; }
+      .popup { position: absolute; left: 0; background: white; }
+      .switch { width: 40px; height: 20px; }
+      .switch input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; z-index: 1; }
+      .slider { position: absolute; inset: 0; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Widgets</h1>
+      <label for="plan">Plan</label>
+      <div class="drop" id="plan-drop">
+        <div class="away"><input id="plan" readonly aria-haspopup="listbox" tabindex="0" /></div>
+        <div class="away"><select tabindex="-1" aria-hidden="true"><option>Basic</option></select></div>
+        <span tabindex="-1">Pick a plan</span>
+        <div class="trigger" role="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Pick a plan"></div>
+      </div>
+      <div class="drop">
+        <div class="away"><input readonly aria-haspopup="listbox" tabindex="0" aria-label="Status" value="All" /></div>
+        <span>All</span>
+        <div class="trigger" role="button" aria-haspopup="listbox" aria-expanded="false"></div>
+      </div>
+      <label for="reminders">Send reminders</label>
+      <div class="switch" role="checkbox" aria-checked="false">
+        <input id="reminders" type="checkbox" role="switch" />
+        <span class="slider"></span>
+      </div>
+      <button type="button" id="extras" hidden>Add extras</button>
+      <form>
+        <label for="billing">Billing</label>
+        <div class="drop">
+          <div class="away"><input id="billing" value="Basic" readonly aria-haspopup="listbox" tabindex="0" /></div>
+          <span>Basic</span>
+          <div class="trigger" role="button" aria-haspopup="listbox" aria-expanded="false" aria-label="Basic"></div>
+        </div>
+        <div><button type="submit">Save</button></div>
+      </form>
+      <section>
+        <label><span class="away"><input type="checkbox" /></span>I checked the data</label>
+        <div><button type="button">Back</button></div>
+      </section>
+    </main>
+    <script>
+      document.querySelector('form').addEventListener('submit', (event) => event.preventDefault());
+      for (const drop of document.querySelectorAll('.drop')) {
+        drop.addEventListener('click', () => {
+          const trigger = drop.querySelector('.trigger');
+          if (trigger.getAttribute('aria-expanded') === 'true') return;
+          trigger.setAttribute('aria-expanded', 'true');
+          const popup = document.createElement('div');
+          popup.className = 'popup';
+          popup.innerHTML = '<input aria-label="Filter choices" /><ul role="listbox" aria-label="Option List" tabindex="-1"><li role="option">Basic</li><li role="option">Full</li></ul>';
+          popup.querySelector('input').addEventListener('input', (event) => {
+            for (const item of popup.querySelectorAll('li')) item.hidden = !item.textContent.toLowerCase().includes(event.target.value.toLowerCase());
+          });
+          popup.querySelector('ul').addEventListener('click', (event) => {
+            const text = event.target.textContent;
+            drop.querySelector('span').textContent = text;
+            if (drop.id === 'plan-drop') document.getElementById('extras').hidden = text !== 'Full';
+            else drop.querySelector('input').value = text;
+            trigger.setAttribute('aria-expanded', 'false');
+            popup.remove();
+          });
+          popup.style.top = `${drop.getBoundingClientRect().bottom}px`;
+          document.body.append(popup);
+        });
+      }
+    </script>
+  </body>
+</html>

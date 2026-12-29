@@ -17,7 +17,9 @@ describe('parseConfig', () => {
         roles: { user: {} },
         writes: 'block',
         components: {},
-        limits: { actions: 400, depth: 6, seconds: 120 },
+        engine: 'replay',
+        values: {},
+        limits: { actions: 800, depth: 6, seconds: 1800, forceTries: 0, forceSeconds: 60 },
       },
     });
   });
@@ -40,4 +42,12 @@ describe('parseConfig', () => {
       ],
     });
   });
+});
+
+test('values of one screen are given under its path, and nothing else may hold values of their own', () => {
+  const of = (values: unknown) => parseConfig(JSON.stringify({ version: '1', baseUrl: 'http://localhost:1', allow: [], values }, null, 2), 'config.json');
+  expect(of({ Name: 'a', '/people/:id': { Name: 'b' } }).ok).toBe(true);
+  const wrong = of({ People: { Name: 'b' } });
+  expect(wrong.ok ? '' : wrong.problems.map((problem) => problem.message).join()).toContain('a path that starts with "/"');
+  expect(of({ '/people': { Name: 1 } }).ok).toBe(false);
 });

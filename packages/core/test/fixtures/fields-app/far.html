@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head><meta charset="utf-8" /><title>Only days far ahead, asked in two ways</title></head>
+  <body>
+    <main>
+      <form onsubmit="return false">
+        <label for="day">Day</label><input id="day" placeholder="mm/dd/yyyy" />
+        <label for="guests">Guests</label><input id="guests" role="spinbutton" />
+        <p id="hint" role="alert"></p>
+        <p id="said" role="alert"></p>
+        <button type="button" id="next">Next</button>
+      </form>
+    </main>
+    <script>
+      // What is wrong with the number is said as it is typed, and the box is not marked.
+      guests.oninput = () => (document.getElementById('hint').textContent = Number(guests.value) > 5 ? 'Guests: at most 5' : '');
+      day.oninput = () => day.setAttribute('aria-invalid', 'false');
+      next.onclick = () => {
+        const ok = day.value.split('/').length === 3;
+        day.setAttribute('aria-invalid', String(ok && !(new Date(day.value) - Date.now() > 75 * 86400000)));
+        const [month, date, year] = day.value.split('/').map(Number);
+        const ahead = (new Date(year, month - 1, date) - Date.now()) / 86400000;
+        if (!(ahead > 75)) said.textContent = 'That day is taken';
+        else if (!(Number(guests.value) <= 5)) said.textContent = '';
+        else document.querySelector('main').innerHTML = '<button type="button">Finish</button>';
+      };
+    </script>
+  </body>
+</html>

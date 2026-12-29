@@ -114,6 +114,29 @@ describe('scan of indirect patterns', () => {
   });
 });
 
+describe('scan of templates', () => {
+  test('reads what is between braces, and what is bound to an attribute that names, as expressions', async () => {
+    const result = await scanFixture('templates-app');
+    expect(summary(result.controls)).toEqual([
+      'card.ts:3 button {`Give ${item.name}`}',
+      'card.ts:4 button {item.hint}',
+      "panel.html:2 button {'orders.open' | t}",
+      'panel.html:3 button {`Raise ${person.name}`}',
+      "panel.html:4 button {taken < places ? 'Book a place' : 'Join the queue'}",
+      'panel.html:5 button {`Remove ${person.name}`}',
+      'panel.html:6 button {`Archive ${order.code}`}',
+      'panel.html:7 textbox {hint}',
+      "panel.html:8 link {order.date | date: 'short'}",
+      'panel.html:9 button Print',
+      'panel.html:10 button Close',
+    ]);
+    const at = (line: number) => result.controls.find((control) => control.file === 'panel.html' && control.line === line)!;
+    expect(at(3).namePattern).toBe('^raise .+$');
+    expect(at(4).nameOptions).toEqual(['Book a place', 'Join the queue']);
+    expect(at(5).namePattern).toBe('^remove .+$');
+  });
+});
+
 describe('scan limits', () => {
   test('knows the components named in the config', async () => {
     const result = await scanFixture('tsx-app', { components: { Field: 'date' } });
@@ -133,6 +156,30 @@ describe('scan of component libraries', () => {
       'page.tsx:16 button More',
       'page.tsx:19 combobox Period',
       'page.tsx:22 button Open the summary',
+    ]);
+  });
+});
+
+describe('scan of elements made in code', () => {
+  test('leaves out one that is never added to the page', async () => {
+    const result = await scanFixture('detached-app');
+    expect(result.controls.map((c) => c.name)).toEqual(['Help', 'Returned', 'Passed on']);
+  });
+});
+
+describe('scan of local helpers and of libraries', () => {
+  test('lists what each call of a helper makes, and neither a router nor the choices of a list', async () => {
+    const result = await scanFixture('helpers-app');
+    expect(result.controls.map((c) => `${c.kind} ${c.name ?? `{${c.nameExpression}}`}`)).toEqual([
+      'link New',
+      'textbox Email',
+      'textbox Phone',
+      'other Morning',
+      'other Evening',
+      'textbox {form.extraLabel}',
+      'textbox City',
+      'combobox Speciality',
+      'combobox Patient',
     ]);
   });
 });

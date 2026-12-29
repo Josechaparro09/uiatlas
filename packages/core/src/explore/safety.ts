@@ -27,7 +27,14 @@ export class BlockedLog {
 
 export const allowedOrigins = (project: Project) => new Set(project.allow.map((value) => new URL(value).origin));
 
-export async function guard(context: BrowserContext, project: Project, log: BlockedLog, cache: Map<string, CachedResponse>) {
+export async function guard(
+  context: BrowserContext,
+  project: Project,
+  log: BlockedLog,
+  cache: Map<string, CachedResponse>,
+  // Awaited before anything that may change the app's data is passed on.
+  beforeWrite?: () => Promise<void>,
+) {
   const allowed = allowedOrigins(project);
   const readOnly = project.writes === 'block';
 
@@ -42,9 +49,21 @@ export async function guard(context: BrowserContext, project: Project, log: Bloc
       void socket.close();
       return;
     }
-    socket.connectToServer();
+    const server = socket.connectToServer();
     // Setting a handler stops messages from being passed on by themselves.
     if (readOnly) socket.onMessage(() => log.add('WEBSOCKET', socket.url(), 'writes are blocked'));
+    else if (beforeWrite) {
+      // One after another, so that messages keep their order.
+      let sent = Promise.resolve();
+      socket.onMessage((message) => {
+        sent = sent.then(async () => {
+          // Keep-alives of development servers change nothing.
+          if (!/ping/i.test(String(message).slice(0, 40))) await beforeWrite();
+          server.send(message);
+        });
+        sent.catch(() => {});
+      });
+    }
   });
   // These send data without a request the routes above could see.
   await context.addInitScript(() => {
@@ -64,6 +83,7 @@ export async function guard(context: BrowserContext, project: Project, log: Bloc
     if (!allowed.has(new URL(url).origin)) return refuse('origin not allowed');
     if (readOnly && !SAFE_METHODS.has(method)) return refuse('writes are blocked');
     if (request.resourceType() === 'eventsource') return refuse('streams cannot be checked');
+    if (!SAFE_METHODS.has(method)) await beforeWrite?.();
 
     const cacheable = method === 'GET' && CACHED.has(request.resourceType());
     const hit = cacheable ? cache.get(url) : undefined;

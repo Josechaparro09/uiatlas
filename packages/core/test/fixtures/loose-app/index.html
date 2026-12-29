@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Hire</title>
+  </head>
+  <body>
+    <main></main>
+    <script>
+      // A wizard with no form element, as apps built from components often are.
+      const main = document.querySelector('main');
+      const step = (html, check, next) => {
+        main.innerHTML = `<h1>Hire</h1><div class="card">${html}<p id="problem"></p></div>`;
+        main.querySelector('.next').addEventListener('click', () => {
+          const problem = check();
+          main.querySelector('#problem').textContent = problem;
+          if (!problem) next();
+        });
+      };
+      const $ = (id) => document.getElementById(id);
+      const done = () => (main.innerHTML = '<button type="button">Print contract</button>');
+      const terms = () =>
+        step(
+          '<label><input type="checkbox" id="accept" /> Accept</label><button type="button">Back</button><button type="button" class="next">Create hire</button>',
+          () => ($('accept').checked ? '' : 'Accept the terms first'),
+          done,
+        );
+      const dates = () =>
+        step(
+          `<div><div class="pair"><label>Out <input type="date" id="out" /></label><label>Back on <input type="date" id="back" /></label></div>
+             <button type="button">About dates</button></div>
+           <label>Crew <input type="number" id="crew" /></label>
+           <label>Yard <select id="yard"><option value="">-</option><option>North</option></select></label>
+           <button type="button">Back</button><button type="button" class="next">Continue</button>`,
+          () => {
+            if (!($('out').value && $('back').value > $('out').value && $('yard').value)) return 'Give the dates and the yard';
+            return $('crew').value >= 2 && $('crew').value <= 4 ? '' : 'The crew is between 2 and 4';
+          },
+          terms,
+        );
+      step(
+        // Nested deeply, with a hidden copy of the choice, as some libraries draw it.
+        '<div><div><div><div><div><div><label>Customer <select id="customer"><option value="">-</option><option>Ada</option></select></label><select aria-hidden="true" tabindex="-1" style="position: absolute; width: 1px; height: 1px; opacity: 0"><option></option></select></div></div></div></div></div></div><div><button type="button" class="next">Continue</button></div>',
+        () => ($('customer').value ? '' : 'Choose a customer'),
+        dates,
+      );
+    </script>
+  </body>
+</html>

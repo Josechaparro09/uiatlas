@@ -29,6 +29,7 @@ export function literal(parts: Part[] | undefined): string | undefined {
 }
 
 export function nativeKind(el: Element): Kind | null {
+  if (literal(el.attrs.get('aria-haspopup')) === 'listbox') return 'combobox';
   const role = literal(el.attrs.get('role'));
   if (role && Object.hasOwn(ROLE_KINDS, role)) return ROLE_KINDS[role]!;
   if (el.tag === 'input') {
@@ -44,19 +45,43 @@ export function nativeKind(el: Element): Kind | null {
   return null;
 }
 
+// Libraries name controls with props of their own, such as "labelText" or "buttonLabel". They are
+// told by their shape: what is labelled, then "Label" or "Title". What says something else about a
+// control, such as "errorText", "labelTestId" or the state texts "labelA" and "onLabel", is not one.
+const FIELD_LABEL = /^((field|input|control|group|select|checkbox|switch|toggle|radio)(label|title)(text)?|(label|title)text)$/i;
+const PART_LABEL = /^(((button|link|tab|item|menuitem|icon)(label|title)(text)?|(button|link|item|menuitem)text)|icondescription)$/i;
+const SPOKEN_LABEL = /^(accessibility|accessible|a11y)(label|title|name)$/i;
+export const isLabelProp = (name: string) => FIELD_LABEL.test(name) || PART_LABEL.test(name) || SPOKEN_LABEL.test(name);
+
+// The text of a button inside a component, as in "okText" or "nextButtonText".
+export const isButtonTextProp = (name: string) =>
+  /^([a-z]*(button|btn)(text|label)|(ok|okay|cancel|confirm|submit|next|back|previous|finish|save|primary|secondary|action|accept|decline)(text|label))$/i.test(name);
+
+// A property that holds what something on the page is called, such as "labelNext" or "okText".
+export const isNameKey = (name: string) =>
+  !/error|help|hint|testid|^on[A-Z]|(for|Id)$/i.test(name) && (/^(text|label|title|placeholder|aria-label|ariaLabel|label[A-Z]\w*)$/.test(name) || isLabelProp(name) || isButtonTextProp(name));
+
 // Follows the order in which a browser computes accessible names.
 export function nameOf(kind: Kind, el: Element, label: Part[] | undefined): Name {
   const attr = (name: string) => el.attrs.get(name);
+  const like = (shape: RegExp) => [...el.attrs].filter(([name]) => shape.test(name)).map(([, parts]) => parts);
   const fromContent = ['button', 'link', 'menuitem', 'other'].includes(kind) && !['input', 'select', 'textarea'].includes(el.tag);
   const type = literal(attr('type'));
   const candidates = [
     attr('aria-label'),
     attr('ariaLabel'),
+    ...like(SPOKEN_LABEL),
     label,
     el.tag === 'input' && ['submit', 'button', 'reset'].includes(type ?? '') ? attr('value') : undefined,
-    fromContent ? el.text : undefined,
+    // A component that ticks something is named by what is written inside it.
+    fromContent || ((kind === 'checkbox' || kind === 'other') && /^[A-Z]/.test(el.tag) && /[\p{L}\p{N}]/u.test(literal(el.text) ?? 'a')) ? el.text : undefined,
+    // Libraries often take what a button or a menu entry says as "text", beside a "label" for more.
+    /^[A-Z]/.test(el.tag) && ['button', 'link', 'menuitem', 'checkbox', 'other'].includes(kind) ? attr('text') : undefined,
     attr('alt'),
+    // Where both are given, "label" tends to be what the control shows while empty.
+    ...like(FIELD_LABEL),
     attr('label'),
+    ...like(PART_LABEL),
     attr('title'),
     attr('placeholder'),
   ];
@@ -70,7 +95,11 @@ export function nameOf(kind: Kind, el: Element, label: Part[] | undefined): Name
 const collapse = (text: string) => text.replace(/\s+/g, ' ');
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-export function describe(parts: Part[]): Name | undefined {
+// A part that only ever chooses among signs, such as a sort arrow, does not name anything.
+const decoration = (part: Part) => typeof part !== 'string' && !!part.options && !part.options.some((option) => /[\p{L}\p{N}]/u.test(option));
+
+export function describe(written: Part[]): Name | undefined {
+  const parts = written.filter((part) => !decoration(part));
   const merged = literal(parts);
   if (merged !== undefined) {
     const name = collapse(merged).trim();
@@ -78,9 +107,9 @@ export function describe(parts: Part[]): Name | undefined {
   }
   const dynamic = parts.filter((part) => typeof part !== 'string');
   const fixed = parts.filter((part) => typeof part === 'string').join('');
-  const written = parts.map((part) => (typeof part === 'string' ? part : `\${${part.expr}}`)).join('');
+  const shown = parts.map((part) => (typeof part === 'string' ? part : `\${${part.expr}}`)).join('');
   const alone = fixed.trim() === '' && dynamic.length === 1;
-  const name: Name = { name: null, nameExpression: alone ? dynamic[0]!.expr : `\`${written.trim()}\`` };
+  const name: Name = { name: null, nameExpression: alone ? dynamic[0]!.expr : `\`${shown.trim()}\`` };
   if (alone && dynamic[0]!.options) {
     return { ...name, nameOptions: dynamic[0]!.options };
   }
